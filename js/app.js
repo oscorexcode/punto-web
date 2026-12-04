@@ -113,7 +113,6 @@ function showSignIn({ note = "", providers = false } = {}) {
     ? "Tus tareas, proyectos y agenda, en cualquier computadora o celular. Entra con tu cuenta de Google o de Apple."
     : "Tus tareas, proyectos y agenda de la app, en la computadora. Lo que cambies aquí se ve en tu iPhone, y al revés.";
   for (const button of document.querySelectorAll("[data-provider]")) button.disabled = !auth;
-  $(".signin-demo").search = backendName === config.backend ? "?demo" : `?demo&backend=${backendName}`;
   S.state.me = null;
   S.state.loaded = false;
 }
