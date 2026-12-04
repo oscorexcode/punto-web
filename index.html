@@ -2,34 +2,58 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Punto.</title>
+  <meta name="description" content="Tus tareas, proyectos y agenda de Punto., también en la computadora.">
   <meta name="color-scheme" content="light dark">
-  <link rel="stylesheet" href="styles.css">
+  <meta name="theme-color" content="#ECE7DF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1C1C1C" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23F26B2A'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.apple-cloudkit.com">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/views.css">
 </head>
-<body>
-  <header class="bar">
-    <div class="brand">Punto<span class="dot">.</span></div>
-    <nav class="tabs" hidden>
-      <button data-tab="hoy" class="tab is-on">Hoy</button>
-      <button data-tab="proyectos" class="tab">Proyectos</button>
-    </nav>
-    <div class="account">
-      <span class="who"></span>
-      <button class="refresh" data-action="refresh" hidden title="Actualizar">Actualizar</button>
-      <div id="apple-sign-out-button"></div>
-    </div>
-  </header>
+<body data-state="boot">
+  <a class="skip" href="#view">Saltar al contenido</a>
 
-  <section class="signin" hidden>
-    <h1>Lo que tienes en Punto, también aquí.</h1>
-    <p>Entra con el mismo Apple ID que usas en tu iPhone.</p>
-    <div id="apple-sign-in-button"></div>
+  <!-- Entrar -->
+  <section class="signin" aria-labelledby="signin-title">
+    <div class="signin-mark">
+      <h1 id="signin-title" class="signin-brand" translate="no">Punto<span class="brand-dot">.</span></h1>
+      <p class="signin-tagline">Menos pero mejor</p>
+    </div>
+    <div class="signin-body">
+      <p class="signin-lead">Tus tareas, proyectos y agenda de la app, en la computadora. Lo que cambies aquí se ve en tu iPhone, y al revés.</p>
+      <div id="apple-sign-in-button" class="signin-button"></div>
+      <p class="signin-note" hidden>Esta copia aún no tiene su token de CloudKit, así que no puede entrar a iCloud.</p>
+      <a class="signin-demo" href="?demo">Ver con datos de ejemplo</a>
+    </div>
   </section>
 
-  <p class="notice" hidden></p>
-  <main id="app"></main>
+  <!-- La app -->
+  <div class="shell">
+    <nav class="rail" aria-label="Secciones">
+      <a class="rail-brand" translate="no" href="#/hoy" aria-label="Punto., ir a Hoy">Punto<span class="brand-dot">.</span></a>
+      <div class="pill">
+        <a class="pill-tab" href="#/hoy" data-tab="hoy" data-icon="today" title="Hoy (1)"><span class="pill-label">Hoy</span></a>
+        <a class="pill-tab" href="#/semana" data-tab="semana" data-icon="week" title="Semana (2)"><span class="pill-label">Semana</span></a>
+        <button class="pill-add" data-action="add" data-icon="plus" title="Añadir (N)" aria-label="Añadir"></button>
+        <a class="pill-tab" href="#/mes" data-tab="mes" data-icon="month" title="Mes (3)"><span class="pill-label">Mes</span></a>
+        <a class="pill-tab" href="#/proyectos" data-tab="proyectos" data-icon="projects" title="Proyectos (4)"><span class="pill-label">Proyectos</span></a>
+      </div>
+      <div class="rail-tools">
+        <button class="rail-tool" data-action="search" data-icon="search" data-size="18">Buscar <kbd>⌘&nbsp;K</kbd></button>
+        <button class="rail-tool sync" data-action="refresh" data-icon="refresh" data-size="18">Actualizar</button>
+        <div class="account">
+          <span class="account-name"></span>
+          <span class="account-env"></span>
+          <div id="apple-sign-out-button"></div>
+        </div>
+      </div>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
