@@ -2,7 +2,7 @@
 // internet. Siempre pide primero lo más nuevo; sin conexión, usa la última copia.
 // Los datos (iCloud, Supabase) nunca pasan por aquí: solo los archivos de la página.
 
-const CACHE = "punto-v1";
+const CACHE = "punto-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -22,7 +22,10 @@ self.addEventListener("fetch", (event) => {
     try {
       // Un segundo intento si la red falla de golpe: sin él, un archivo que no
       // llega deja la página en blanco.
-      const response = await fetch(request).catch(() => fetch(request));
+      // «no-cache»: siempre se confirma con el servidor que el archivo sea el más
+      // nuevo (si no, el navegador mezcla archivos de dos versiones).
+      const fresh = request.mode === "navigate" ? request : new Request(request, { cache: "no-cache" });
+      const response = await fetch(fresh).catch(() => fetch(fresh));
       if (response.ok) cache.put(request, response.clone());
       return response;
     } catch (error) {

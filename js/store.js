@@ -157,12 +157,17 @@ export const PRIORITIES = ["Ninguna", "Baja", "Media", "Alta"];
 /// «4:00 p.m. · Cada día · 2/5 · Lanzamiento · Pendiente de mar 1 dic».
 export function taskDetail(task, day = Date.now(), { hideProject = false } = {}) {
   const parts = [];
+  const overdue = task.day != null && !task.isDone && D.startOfDay(task.day) < D.startOfDay(day);
+  // En el proyecto no se ve de qué día es cada tarea: se dice («Hoy», «Mañana», «5 dic»).
+  if (hideProject && task.day != null && !overdue) {
+    const days = D.daysBetween(day, task.day);
+    parts.push(days === 0 ? "Hoy" : days === 1 ? "Mañana" : D.dayMonth(task.day));
+  }
   if (task.minuteOfDay != null && task.day != null) parts.push(D.clock(task.minuteOfDay, task.day));
   if (task.repeatRaw) parts.push(repeatLabel(task.repeatRaw));
   if (task.subtasks.length) parts.push(`${task.subtasks.filter((s) => s.isDone).length}/${task.subtasks.length}`);
   if (task.project && !hideProject) parts.push(task.project.name);
-  if (task.day != null && !task.isDone && D.startOfDay(task.day) < D.startOfDay(day)) parts.push(`Pendiente de ${D.shortDay(task.day)}`);
-  if (hideProject && task.project?.isShared && task.assigneeName) parts.push(task.assigneeName);
+  if (overdue) parts.push(`Pendiente de ${D.shortDay(task.day)}`);
   return parts.join(" · ");
 }
 

@@ -12,6 +12,8 @@ export function taskRow(task, { day = Date.now(), hideProject = false, tools = t
     ? (task.minuteOfDay != null && task.day != null ? D.clock(task.minuteOfDay, task.day) : "")
     : S.taskDetail(task, day, { hideProject });
   if (compact) tools = false;
+  // En el tablero de un proyecto compartido: a quién le toca.
+  const who = hideProject && task.project?.isShared && task.assigneeID ? assignee(task) : "";
   const label = task.isDone ? `Desmarcar «${task.title}»` : `Marcar «${task.title}» como hecha`;
   const id = esc(task.recordName);
   // En el tablero del proyecto la columna ya dice «En curso».
@@ -22,8 +24,7 @@ export function taskRow(task, { day = Date.now(), hideProject = false, tools = t
       <button class="check" data-action="toggle" data-id="${id}" aria-pressed="${task.isDone}" aria-label="${esc(label)}"></button>
       <button class="task-main" data-action="open-task" data-id="${id}">
         <span class="task-title">${marks ? `<span class="prio" aria-label="Prioridad ${S.PRIORITIES[task.priority].toLowerCase()}">${marks}</span>` : ""}${esc(task.title)}</span>
-        ${detail ? `<span class="task-meta">${live ? `<span class="live">En curso</span> · ` : ""}${esc(detail)}</span>`
-          : live ? `<span class="task-meta"><span class="live">En curso</span></span>` : ""}
+        ${who || detail || live ? `<span class="task-meta">${[who, live ? `<span class="live">En curso</span>` : "", esc(detail)].filter(Boolean).join(" · ")}</span>` : ""}
       </button>
       ${tools && !task.isDone ? `
       <div class="task-tools">
@@ -31,6 +32,16 @@ export function taskRow(task, { day = Date.now(), hideProject = false, tools = t
         ${task.day != null && D.startOfDay(task.day) <= D.startOfDay() ? `<button class="tool" data-action="tomorrow" data-id="${id}" title="Mover a mañana" aria-label="Mover «${esc(task.title)}» a mañana">${icon("tomorrow", 18)}</button>` : ""}
       </div>` : ""}
     </li>`;
+}
+
+/// «(IM) Itzel», «(OM) Tú» o «(A) Ana · pendiente» si aún no acepta.
+function assignee(task) {
+  const isMe = task.assigneeID === S.state.me;
+  const full = (isMe && S.state.userName) || task.assigneeName || "Otra persona";
+  const words = full.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  const initials = ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? "")).toUpperCase();
+  const pending = task.assigneeID.startsWith("invitado:");
+  return `<span class="assignee${isMe ? " is-me" : ""}" title="Asignada a ${esc(full)}"><i aria-hidden="true">${esc(initials)}</i>${isMe ? "Tú" : esc(words[0] ?? full)}${pending ? " (pendiente)" : ""}</span>`;
 }
 
 export function taskList(tasks, options) {
