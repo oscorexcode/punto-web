@@ -392,6 +392,17 @@ document.addEventListener("click", (e) => {
       S.setHidden(project, false);
       return toast(`«${project.name}» vuelve a verse en Proyectos.`);
     }
+    case "group-menu":
+      return toggleGroupMenu(target);
+    case "project-group-pick": {
+      const project = S.projectById(id);
+      closeGroupMenus({ focus: true });
+      if (!project) return;
+      const group = S.groupByKey(target.dataset.key);
+      if (group === S.groupOf(project)) return;
+      S.setGroup(project, group);
+      return toast(group ? `«${project.name}» ahora está en ${group.name}.` : `«${project.name}» quedó sin grupo.`);
+    }
     case "project-group-filter":
       projects.chooseGroup(target.dataset.key);
       return render();
@@ -462,16 +473,59 @@ document.addEventListener("change", (e) => {
   if (el.dataset.action === "project-due") S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
   if (el.dataset.action === "project-notes") saveNotes(project, el.value);
   if (el.dataset.action === "board-assignee") projects.newAssignee[project.recordName] = el.value;
-  if (el.dataset.action === "project-group") {
-    if (el.value === "__new__") {
-      projects.view.editing = "new-for:" + project.recordName;
-      render();
-      return document.getElementById("group-name")?.focus();
-    }
-    const group = S.groupByKey(el.value);
-    S.setGroup(project, group);
-    toast(group ? `«${project.name}» ahora está en ${group.name}.` : `«${project.name}» quedó sin grupo.`);
+});
+
+// MARK: Menú de grupo (en el proyecto)
+
+function toggleGroupMenu(button) {
+  const menu = document.getElementById(button.getAttribute("aria-controls"));
+  if (!menu) return;
+  if (!menu.hidden) return closeGroupMenus({ focus: true });
+  closeGroupMenus();
+  menu.hidden = false;
+  button.setAttribute("aria-expanded", "true");
+  // Que no se salga de la pantalla por la derecha.
+  menu.classList.toggle("is-right", menu.getBoundingClientRect().right > innerWidth - 12);
+  (menu.querySelector('[aria-checked="true"]') || menu.querySelector(".group-menu-item"))?.focus();
+}
+
+function closeGroupMenus({ focus = false } = {}) {
+  document.querySelectorAll(".group-menu:not([hidden])").forEach((menu) => {
+    menu.hidden = true;
+    menu.classList.remove("is-right");
+    const button = document.querySelector(`[aria-controls="${menu.id}"]`);
+    button?.setAttribute("aria-expanded", "false");
+    if (focus) button?.focus();
+  });
+}
+
+// Un clic fuera lo cierra.
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest?.(".group-pick")) closeGroupMenus();
+});
+
+// Teclado: flechas para moverse, Esc para cerrar, Tab fuera lo cierra.
+document.addEventListener("keydown", (e) => {
+  const menu = e.target.closest?.(".group-menu");
+  if (!menu) return;
+  const stops = [...menu.querySelectorAll(".group-menu-item, .group-menu-new input")];
+  const at = stops.indexOf(e.target);
+  if (e.key === "Escape") {
+    e.preventDefault(); e.stopPropagation();
+    return closeGroupMenus({ focus: true });
   }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    stops[(at + (e.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length]?.focus();
+  } else if ((e.key === "Home" || e.key === "End") && e.target.tagName !== "INPUT") {
+    e.preventDefault();
+    stops[e.key === "Home" ? 0 : stops.length - 1]?.focus();
+  }
+}, true);
+
+document.addEventListener("focusout", (e) => {
+  const pick = e.target.closest?.(".group-pick");
+  if (pick && e.relatedTarget && !pick.contains(e.relatedTarget)) closeGroupMenus();
 });
 
 // Esc en el nombre de un grupo: deja de escribirlo.

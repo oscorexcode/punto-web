@@ -14,6 +14,7 @@ const PATHS = {
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+  down: '<path d="M6.5 9.5L12 15l5.5-5.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>',
   open: '<path d="M8 16L16.5 7.5M9 7h8v8"/>',

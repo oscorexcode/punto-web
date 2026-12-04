@@ -459,16 +459,57 @@ button.day-dot:hover { transform: scale(1.06); }
   transition: background-color .15s;
 }
 .hero-btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-/* «Grupo» en el proyecto: el select se ve como los otros botones del encabezado. */
-.hero-select { position: relative; padding-right: 12px; cursor: pointer; }
-.hero-select select {
-  appearance: none; background: none; border: 0; color: inherit; font: inherit;
-  padding-right: 16px; cursor: pointer; max-width: 16ch; text-overflow: ellipsis;
+/* «Grupo» en el proyecto: un botón como los otros del encabezado que abre un
+   panel hueso, con el grupo actual en negro (como un chip elegido). */
+.group-pick { position: relative; }
+.group-pick-btn { padding: 0 12px 0 14px; }
+.group-pick-label { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-pick-btn > .icon:last-child { opacity: .6; transition: transform .2s var(--ease-out); }
+.group-pick-btn[aria-expanded="true"] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.group-pick-btn[aria-expanded="true"] > .icon:last-child { transform: rotate(180deg); }
+
+.group-menu {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0;
+  display: grid; gap: 2px; width: max-content; min-width: 248px; max-width: min(320px, calc(100vw - 32px));
+  padding: 8px; border-radius: 20px;
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--line), 0 24px 48px -20px rgb(0 0 0 / .35);
+  transform-origin: top left;
+  animation: group-menu-in .18s var(--ease-out);
 }
-.hero-select::after { content: "▾"; position: absolute; right: 12px; font-size: 11px; opacity: .7; pointer-events: none; }
-.hero-select select option { color: var(--ink); background: var(--surface); }
-.hero-select:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
-.hero-group-form { margin-top: var(--s-4); }
+.group-menu.is-right { left: auto; right: 0; transform-origin: top right; }
+.group-menu[hidden] { display: none; }
+@keyframes group-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+
+.group-menu-title {
+  padding: 8px 12px 6px;
+  font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2);
+}
+.group-menu-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 44px; padding: 0 14px; border-radius: 14px;
+  font-size: 15px; font-weight: 500; text-align: left;
+  transition: background-color .12s;
+}
+.group-menu-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-menu-item .icon { flex: none; opacity: 0; }
+.group-menu-item:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.group-menu-item[aria-checked="true"] { background: var(--inverted); color: var(--on-inverted); font-weight: 600; }
+.group-menu-item[aria-checked="true"] .icon { opacity: 1; }
+.project-hero .group-menu :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.group-menu-new {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; margin-top: 6px; padding: 0 14px; border-radius: 14px;
+  border: 1.5px dashed var(--line); color: var(--ink-2);
+  transition: border-color .12s, color .12s;
+}
+.group-menu-new:focus-within { border-style: solid; border-color: var(--ink); color: var(--ink); }
+.group-menu-new input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 500 15px var(--text); padding: 0; }
+.group-menu-new input::placeholder { color: var(--ink-2); }
+.project-hero .group-menu-new input:focus-visible { outline: none; }
+.group-menu-note { padding: 8px 12px 4px; font-size: 12px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .group-menu { animation: none; } }
 .project-hero .tone-swatch { border-color: color-mix(in srgb, currentColor 40%, transparent); }
 .project-hero .tone-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--tone), 0 0 0 4px currentColor; }
 .project-hero :focus-visible { outline-color: currentColor; }

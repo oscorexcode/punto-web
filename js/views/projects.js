@@ -195,7 +195,6 @@ export function renderDetail(id) {
                 ${[0, 1, 2, 3].map((t) => `<button class="tone-swatch tone-${t}" role="radio" aria-checked="${tone(project.tone) === t}" aria-label="${TONES[t]}" title="${TONES[t]}" data-action="project-tone" data-tone="${t}" data-id="${pid}"></button>`).join("")}
               </div>
             </div>
-            ${view.editing === "new-for:" + project.recordName ? `<div class="hero-group-form">${groupForm("group-create", "", "Nombre del grupo. Ej.: Trabajo").replace('data-action="group-create"', `data-action="group-create" data-id="${pid}"`)}</div>` : ""}
           </header>
 
           ${project.isShared ? boardAssignee(project) : ""}
@@ -241,7 +240,7 @@ export function renderDetail(id) {
 
           <div class="project-danger" data-cascade="6">
             ${S.isHidden(project)
-              ? `<p class="links-hint">Oculto en la lista de Proyectos (solo en este navegador).</p>
+              ? `<p class="links-hint">Oculto en la lista de Proyectos${S.state.organizerLocal ? " (por ahora, solo en este navegador)" : ""}.</p>
                  <button class="btn btn-quiet btn-small" data-action="project-unhide" data-id="${pid}">Volver a mostrar</button>`
               : `<button class="btn btn-quiet btn-small" data-action="project-hide" data-id="${pid}">${icon("hide", 16)}Ocultar proyecto</button>`}
             ${project.scope === "shared"
@@ -256,17 +255,31 @@ export function renderDetail(id) {
 const TONES = ["Negro", "Gris oscuro", "Gris", "Hueso"];
 
 /// «Grupo»: en cuál de tus grupos va (es tuyo: no cambia nada para los demás).
+/// Un menú propio: tus grupos, el actual marcado, y uno nuevo se crea ahí mismo.
 function groupPicker(project) {
   const current = S.groupOf(project);
+  const pid = esc(project.recordName);
+  const item = (key, label, on) => `
+                  <button class="group-menu-item" role="menuitemradio" aria-checked="${on}" data-action="project-group-pick" data-id="${pid}" data-key="${esc(key)}">
+                    <span>${esc(label)}</span>${icon("check", 16)}
+                  </button>`;
   return `
-              <label class="hero-btn hero-select" title="Grupo">
-                ${icon("projects", 16)}<span class="sr-only">Grupo</span>
-                <select data-action="project-group" data-id="${esc(project.recordName)}">
-                  <option value="" ${current ? "" : "selected"}>Sin grupo</option>
-                  ${S.groupsSorted().map((g) => `<option value="${esc(g.key)}" ${current === g ? "selected" : ""}>${esc(g.name)}</option>`).join("")}
-                  <option value="__new__">Nuevo grupo…</option>
-                </select>
-              </label>`;
+              <div class="group-pick">
+                <button class="hero-btn group-pick-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="group-menu-${pid}" data-action="group-menu" title="Grupo">
+                  ${icon("projects", 16)}<span class="sr-only">Grupo: </span><span class="group-pick-label">${current ? esc(current.name) : "Sin grupo"}</span>${icon("down", 14)}
+                </button>
+                <div class="group-menu" id="group-menu-${pid}" role="menu" aria-label="Grupo del proyecto" hidden>
+                  <p class="group-menu-title">Mover a</p>
+                  ${item("", "Sin grupo", !current)}
+                  ${S.groupsSorted().map((g) => item(g.key, g.name, current === g)).join("")}
+                  <form class="group-menu-new" data-action="group-create" data-id="${pid}" autocomplete="off">
+                    ${icon("plus", 16)}
+                    <label class="sr-only" for="group-new-${pid}">Nombre del grupo nuevo</label>
+                    <input id="group-new-${pid}" name="name" maxlength="40" placeholder="Nuevo grupo" enterkeyhint="done" required>
+                  </form>
+                  <p class="group-menu-note">Tus grupos son solo tuyos.</p>
+                </div>
+              </div>`;
 }
 
 /// Para quién son las tareas que se añaden en el tablero (tú, si no cambias nada).
