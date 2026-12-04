@@ -1,6 +1,9 @@
 /* Punto. en la web — secciones y hojas. */
 
 #view { --pad: clamp(var(--gutter), 4vw, 56px); padding-inline: var(--pad); }
+/* Cada sección vive en una columna centrada: crece hacia los dos lados
+   hasta --content y, en pantallas más chicas, ocupa todo el ancho. */
+#view > * { width: 100%; max-width: var(--content); margin-inline: auto; }
 
 .view-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4);
@@ -127,7 +130,7 @@
 
 /* MARK: HOY */
 
-.today { display: grid; gap: var(--s-7) var(--col-gap); max-width: var(--content); }
+.today { display: grid; gap: var(--s-7) var(--col-gap); }
 .today-hero { display: grid; gap: var(--s-5); align-content: start; }
 .today-main { display: grid; gap: var(--s-6); align-content: start; min-width: 0; }
 .today-side { display: grid; gap: var(--s-4); align-content: start; min-width: 0; }
@@ -261,11 +264,12 @@ body.is-dragging .stripe[data-drop-day]:not(.is-open) .stripe-head { padding-blo
 .stripe.is-target:not(.is-open) .pending-dots { display: none; }
 
 /* Ancha: siete columnas que llenan la pantalla, con el mismo degradado. */
-.week.is-wide { height: calc(100dvh - 28px); min-height: 560px; }
+.week.is-wide { height: calc(100dvh - 28px - var(--s-5)); min-height: 560px; }
+/* Un tablero centrado con las siete columnas, en vez de pegarlas a las orillas. */
 .week-cols {
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-inline: calc(var(--pad) * -1);
+  border-radius: var(--radius-card); overflow: hidden;
 }
 .day-col {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -329,7 +333,9 @@ body.is-dragging .stripe[data-drop-day]:not(.is-open) .stripe-head { padding-blo
 
 /* MARK: MES */
 
-.month { display: grid; gap: 0 var(--col-gap); max-width: var(--content); }
+.month { display: grid; gap: 0 var(--col-gap); }
+/* Una sola columna: el mes se queda del ancho del calendario, centrado. */
+@media (max-width: 1099px) { #view > .month { max-width: 640px; } }
 .month-head { grid-column: 1 / -1; }
 .month-cal { min-width: 0; max-width: 640px; }
 
@@ -370,7 +376,8 @@ button.day-dot:hover { transform: scale(1.06); }
 /* MARK: PROYECTOS */
 
 
-.wallet { display: grid; max-width: 560px; padding-top: 8px; }
+#view > .projects { max-width: 560px; }
+.wallet { display: grid; padding-top: 8px; }
 .wallet > li + li { margin-top: -118px; }
 .wallet > li { position: relative; transition: transform .25s var(--ease-out); }
 .wallet > li:not(:last-child):hover, .wallet > li:not(:last-child):focus-within { transform: translateY(-8px); }
@@ -399,8 +406,8 @@ button.day-dot:hover { transform: scale(1.06); }
 
 /* Ancha: la cartera se abre en cuadrícula. */
 @media (min-width: 900px) {
-  .projects { max-width: var(--content); }
-  .wallet { max-width: none; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s-4); }
+  #view > .projects { max-width: var(--content); }
+  .wallet { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--s-4); }
   .wallet > li + li { margin-top: 0; }
   .wallet > li:not(:last-child):hover, .wallet > li:not(:last-child):focus-within { transform: none; }
   .wallet > li:hover, .wallet > li:focus-within { transform: translateY(-4px); }
@@ -421,7 +428,6 @@ button.day-dot:hover { transform: scale(1.06); }
   background: var(--tone); color: var(--tone-ink);
   box-shadow: 0 0 0 1.5px var(--line);
 }
-.project { max-width: var(--content); }
 .project-hero-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .project-name { font: 900 clamp(44px, 6vw, 80px)/.92 var(--display); font-stretch: condensed; text-transform: uppercase; overflow-wrap: anywhere; }
 .project-pct { font-size: 18px; }
