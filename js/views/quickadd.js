@@ -55,7 +55,7 @@ function create() {
 
 function render() {
   const today = D.startOfDay();
-  const projects = S.sortedProjects().filter(S.isActiveProject);
+  const projects = S.pickableProjects().filter(S.isActiveProject);
   dialog.innerHTML = `
     <form class="quick-inner" method="dialog">
       <header class="quick-head">

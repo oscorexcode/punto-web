@@ -12,7 +12,7 @@ export function render(now = Date.now()) {
   const dues = S.dueProjects(now);
   const tasks = S.tasksOn(now, now);
   const next = S.nextEvent(now);
-  const active = S.sortedProjects().filter(S.isActiveProject);
+  const active = S.pickableProjects().filter(S.isActiveProject);
   const pending = tasks.filter((t) => !t.isDone).length;
   const inbox = S.inbox();
 

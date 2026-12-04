@@ -379,6 +379,22 @@ document.addEventListener("click", (e) => {
       S.updateProject(project, { links: project.links.filter((l) => l !== link) });
       return toast(`Quité «${link?.title || "el enlace"}».`);
     }
+    case "project-hide": {
+      const project = S.projectById(id);
+      if (!project) return;
+      S.setHidden(project, true);
+      location.hash = "#/proyectos";
+      return toast(`Oculté «${project.name}». Lo ves al final de Proyectos, en «Mostrar ocultos».`);
+    }
+    case "project-unhide": {
+      const project = S.projectById(id);
+      if (!project) return;
+      S.setHidden(project, false);
+      return toast(`«${project.name}» vuelve a verse en Proyectos.`);
+    }
+    case "toggle-hidden":
+      projects.view.showHidden = !projects.view.showHidden;
+      return render();
     case "project-delete": {
       const project = S.projectById(id);
       if (!project) return;

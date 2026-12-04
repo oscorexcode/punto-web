@@ -57,7 +57,7 @@ function render() {
     dialog.close();
     return;
   }
-  const projects = S.state.projects.filter((p) => S.sameZone(p, task));
+  const projects = S.pickableProjects(task.projectRef).filter((p) => S.sameZone(p, task));
   const inShared = task.scope === "shared" || task.zoneID?.zoneName !== "com.apple.coredata.cloudkit.zone";
   const today = D.startOfDay();
   const quick = [["Hoy", today], ["Mañana", D.addDays(today, 1)], ["Sin fecha", null]];

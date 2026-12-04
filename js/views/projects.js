@@ -7,27 +7,59 @@ import * as S from "../store.js";
 import { esc, icon, progressDots } from "../ui.js";
 import { addField, taskRow, tone } from "./parts.js";
 
+/// ¿Se ven los proyectos ocultos? (mientras la pestaña esté abierta)
+export const view = { showHidden: false };
+
 export function render() {
-  const projects = S.sortedProjects();
+  const all = S.sortedProjects();
+  const projects = all.filter((p) => !S.isHidden(p));
+  const hidden = S.hiddenProjects();
   const active = projects.filter(S.isActiveProject).length;
   return `
     <div class="projects">
       <header class="view-head" data-cascade="0">
         <div>
           <p class="caption">Proyectos</p>
-          <h1 class="display view-title">${projects.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
+          <h1 class="display view-title">${all.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
         </div>
         <button class="icon-btn" data-action="new-project" aria-label="Nuevo proyecto" title="Nuevo proyecto">${icon("plus")}</button>
       </header>
       ${projects.length ? `
       <ol class="wallet" role="list">
         ${projects.map((p, i) => `<li data-cascade="${i + 1}" style="--i:${i}">${card(p)}</li>`).join("")}
-      </ol>` : `
+      </ol>` : all.length ? `
+      <div class="empty-state" data-cascade="1">
+        <p>Todos tus proyectos están ocultos.</p>
+      </div>` : `
       <div class="empty-state" data-cascade="1">
         <p>Agrupa tus tareas en proyectos con fecha de entrega y mira su avance de un vistazo.</p>
         <button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>
       </div>`}
+      ${hidden.length ? hiddenSection(hidden, projects.length + 1) : ""}
     </div>`;
+}
+
+function hiddenSection(hidden, cascade) {
+  const count = hidden.length === 1 ? "1 proyecto oculto" : `${hidden.length} proyectos ocultos`;
+  return `
+      <section class="hidden-projects" aria-labelledby="hidden-head" data-cascade="${cascade}">
+        <div class="hidden-head">
+          <h2 class="caption" id="hidden-head">${count}</h2>
+          <button class="text-btn" data-action="toggle-hidden" aria-expanded="${view.showHidden}" aria-controls="hidden-list">${view.showHidden ? "Esconder" : "Mostrar ocultos"}</button>
+        </div>
+        ${view.showHidden ? `
+        <ul class="hidden-list" id="hidden-list" role="list">
+          ${hidden.map((p) => `
+          <li>
+            <a href="#/proyectos/${encodeURIComponent(p.recordName)}">
+              <i class="tone-dot tone-${tone(p.tone)}" aria-hidden="true"></i>
+              <span class="one-line">${esc(p.name)}</span>
+              <small>${Math.round(S.progress(p) * 100)}%</small>
+            </a>
+            <button class="btn btn-quiet btn-small" data-action="project-unhide" data-id="${esc(p.recordName)}">Volver a mostrar</button>
+          </li>`).join("")}
+        </ul>` : ""}
+      </section>`;
 }
 
 function card(project) {
@@ -137,6 +169,10 @@ export function renderDetail(id) {
           </section>
 
           <div class="project-danger" data-cascade="6">
+            ${S.isHidden(project)
+              ? `<p class="links-hint">Oculto en la lista de Proyectos (solo en este navegador).</p>
+                 <button class="btn btn-quiet btn-small" data-action="project-unhide" data-id="${pid}">Volver a mostrar</button>`
+              : `<button class="btn btn-quiet btn-small" data-action="project-hide" data-id="${pid}">${icon("hide", 16)}Ocultar proyecto</button>`}
             ${project.scope === "shared"
               ? `<p class="links-hint">Te compartieron este proyecto. Para salir de él, hazlo desde el iPhone: Personas › Salir del proyecto.</p>`
               : `<button class="btn btn-quiet btn-small danger" data-action="project-delete" data-id="${pid}">${icon("trash", 16)}Eliminar proyecto</button>`}

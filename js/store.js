@@ -140,6 +140,34 @@ export function sortedProjects() {
 
 export const isActiveProject = (p) => tasksOf(p).length === 0 || progress(p) < 1;
 
+// MARK: Proyectos ocultos
+
+// Se guardan en este navegador: la app del iPhone no tiene «ocultar», así que
+// un proyecto oculto aquí se sigue viendo allá. Ocultar no borra nada.
+const HIDDEN_KEY = "punto.projects.hidden";
+let hidden = new Set(readHidden());
+
+function readHidden() {
+  try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]"); } catch { return []; }
+}
+
+export const isHidden = (p) => hidden.has(p.recordName);
+export const hiddenProjects = () => sortedProjects().filter(isHidden);
+
+/// Los proyectos que se ofrecen al elegir (sin los ocultos, salvo `keep`).
+export const pickableProjects = (keep = null) => sortedProjects().filter((p) => !isHidden(p) || p.recordName === keep);
+
+export function setHidden(project, value) {
+  hidden = new Set(readHidden());
+  value ? hidden.add(project.recordName) : hidden.delete(project.recordName);
+  // Solo se recuerdan los que existen.
+  const alive = new Set(state.projects.map((p) => p.recordName));
+  const list = [...hidden].filter((id) => alive.has(id));
+  list.length ? localStorage.setItem(HIDDEN_KEY, JSON.stringify(list)) : localStorage.removeItem(HIDDEN_KEY);
+  hidden = new Set(list);
+  changed();
+}
+
 /// Una tarea solo puede ir en un proyecto de su misma zona de iCloud (lo tuyo o
 /// el mismo proyecto compartido).
 export const sameZone = (a, b) => a.scope === b.scope && a.zoneID?.zoneName === b.zoneID?.zoneName;
