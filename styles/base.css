@@ -339,7 +339,6 @@ body:not([data-state="signin"]) .signin { display: none; }
   font-size: 11px; color: var(--ink-2);
 }
 .account-name { color: var(--ink); font-weight: 600; font-size: 12px; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#apple-sign-out-button { margin-top: 8px; transform: scale(.85); }
 
 #view {
   outline: none;

@@ -122,7 +122,6 @@ function signedIn({ id, name, label }) {
   document.body.dataset.state = "app";
   $(".account-name").textContent = S.state.userName || "Tu cuenta";
   $(".account-env").textContent = label;
-  $(".sign-out").hidden = !auth || demo;
   route();
   S.load().then(() => focus.resume());
 }
@@ -256,6 +255,8 @@ function render(entering = false) {
 
 /// Identidad estable de un control para encontrarlo después de dibujar.
 function focusKey(el) {
+  const linkForm = el.closest("form[data-action='add-link']");
+  if (linkForm) return `link|${linkForm.dataset.id}`;
   const form = el.closest("form[data-action='add-task']");
   if (form) return `add|${form.dataset.day}|${form.dataset.project}|${form.dataset.stage}`;
   const action = el.dataset.action;
@@ -265,6 +266,7 @@ function focusKey(el) {
 
 function findByKey(key) {
   const [kind, a, b, c] = key.split("|");
+  if (kind === "link") return viewEl.querySelector(`form[data-action='add-link'][data-id='${CSS.escape(a)}'] input`);
   if (kind === "add") return viewEl.querySelector(`form[data-action='add-task'][data-day='${a}'][data-project='${CSS.escape(b)}'][data-stage='${c}'] input`);
   if (!b) return viewEl.querySelector(`[data-action='${a}']`);
   return viewEl.querySelector(`[data-action='${a}'][data-id='${CSS.escape(b)}']`) ??
@@ -317,7 +319,6 @@ document.addEventListener("click", (e) => {
     case "search": return search.open();
     case "settings": return settings.open();
     case "refresh": return S.load();
-    case "sign-out": return auth?.signOut();
     case "go-week-day": {
       const day = Number(target.dataset.day);
       week.view.weekStart = D.startOfWeek(day);
@@ -338,6 +339,22 @@ document.addEventListener("click", (e) => {
     case "month-next": month.move(1); return render();
     case "month-today": month.goToday(); return render();
     case "month-select": month.view.selected = Number(target.dataset.day); return render();
+    case "project-due-clear": {
+      const project = S.projectById(id);
+      return project && S.updateProject(project, { dueDate: null });
+    }
+    case "project-due": {
+      // El calendario se abre al tocar cualquier parte de «Entrega».
+      try { target.showPicker(); } catch {}
+      return;
+    }
+    case "remove-link": {
+      const project = S.projectById(id);
+      if (!project) return;
+      const link = project.links.find((l) => l.id === target.dataset.link);
+      S.updateProject(project, { links: project.links.filter((l) => l !== link) });
+      return toast(`Quité «${link?.title || "el enlace"}».`);
+    }
     case "project-tone": {
       const project = S.projectById(id);
       return project && S.updateProject(project, { tone: Number(target.dataset.tone) });
@@ -347,13 +364,41 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("change", (e) => {
   const el = e.target;
-  if (el.dataset.action !== "project-due") return;
-  const project = S.projectById(el.dataset.id);
-  if (project) S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
+  const project = el.dataset.id ? S.projectById(el.dataset.id) : null;
+  if (!project) return;
+  if (el.dataset.action === "project-due") S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
+  if (el.dataset.action === "project-notes") saveNotes(project, el.value);
+});
+
+// Notas del proyecto: se guardan al dejar de escribir, como en la app.
+let notesTimer;
+function saveNotes(project, value) {
+  clearTimeout(notesTimer);
+  if (value !== project.notes) S.updateProject(project, { notes: value });
+}
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset.action !== "project-notes") return;
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(() => {
+    const project = S.projectById(el.dataset.id);
+    if (project) saveNotes(project, el.value);
+  }, 1200);
 });
 
 document.addEventListener("submit", (e) => {
   const form = e.target;
+  if (form.dataset.action === "add-link") {
+    e.preventDefault();
+    const project = S.projectById(form.dataset.id);
+    const input = form.elements.url;
+    if (!project || !input.value.trim()) return;
+    const link = projects.linkFrom(input.value);
+    if (!link) return toast("Pega o escribe una dirección, por ejemplo canva.com/…", { tone: "error" });
+    input.value = "";
+    S.updateProject(project, { links: [...project.links, link] });
+    return;
+  }
   if (form.dataset.action !== "add-task" || form.closest("dialog")) return;
   e.preventDefault();
   const input = form.elements.title;

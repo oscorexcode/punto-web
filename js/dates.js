@@ -113,6 +113,17 @@ export function due(ms, now = Date.now()) {
   return `Venció hace ${-days} días`;
 }
 
+/// "hoy", "ayer", "hace 18 días".
+export function ago(ms, now = Date.now()) {
+  const days = daysBetween(ms, now);
+  if (days <= 0) return "hoy";
+  if (days === 1) return "ayer";
+  return `hace ${days} días`;
+}
+
+/// "viernes".
+export const weekdayName = (ms) => format(ms, { weekday: "long" });
+
 /// "en 25 min", "en 2 h", "ahora"
 export function relative(start, now = Date.now()) {
   const minutes = Math.floor((start - now) / 60000);
