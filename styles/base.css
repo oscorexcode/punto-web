@@ -371,25 +371,28 @@ body:not([data-state="signin"]) .signin { display: none; }
 
 /* MARK: Entrar */
 
+/* Todo al centro de la pantalla, como una portada: la marca y debajo cómo entrar. */
 .signin {
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: 1fr auto;
+  align-content: center; justify-items: center;
+  text-align: center;
   padding: clamp(24px, 5vw, 64px);
 }
-.signin-mark { align-self: end; }
+.signin-mark { display: grid; justify-items: center; }
 .signin-brand {
-  font-size: clamp(96px, 22vw, 320px);
+  font-size: clamp(88px, 19vw, 260px);
   line-height: .8;
   letter-spacing: -.055em;
-  margin-left: -.04em;
+  /* El punto naranja pesa a la derecha: se compensa para que el conjunto se vea centrado. */
+  margin-right: -.04em;
 }
 .signin-brand .brand-dot { display: inline-block; animation: land .9s .2s var(--ease-out) both; }
 @keyframes land { from { transform: translateY(-1.2em); opacity: 0; } 60% { opacity: 1; } }
 .signin-tagline { margin-top: 18px; font-size: 12px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
 .signin-body {
-  display: grid; gap: 20px; justify-items: start;
-  max-width: 34rem; margin-top: 56px;
+  display: grid; gap: 20px; justify-items: center;
+  max-width: 30rem; margin-top: clamp(32px, 6vh, 56px);
 }
 .signin-lead { font-size: 20px; line-height: 1.45; text-wrap: pretty; }
 .signin-button { min-height: 44px; }
