@@ -33,6 +33,38 @@ function persist() {
 
 const minutesChoice = () => Number(localStorage.getItem(MINUTES_KEY)) || 25;
 
+// Lo enfocado hoy (para HOY): rondas completas y minutos. Solo en este navegador.
+const LOG_KEY = "punto.focus.today";
+const dayKey = (ms = Date.now()) => new Date(ms).toDateString();
+
+function readLog() {
+  try {
+    const log = JSON.parse(localStorage.getItem(LOG_KEY));
+    if (log?.day === dayKey()) return log;
+  } catch {}
+  return { day: dayKey(), rounds: 0, minutes: 0 };
+}
+
+function logFocus({ rounds = 0, minutes = 0 }) {
+  if (!rounds && !minutes) return;
+  const log = readLog();
+  log.rounds += rounds;
+  log.minutes += Math.round(minutes);
+  localStorage.setItem(LOG_KEY, JSON.stringify(log));
+}
+
+/// Rondas y minutos de hoy, y el enfoque abierto (si hay).
+export function today() {
+  const { rounds, minutes } = readLog();
+  return { rounds, minutes, goal: GOAL, minutesChoice: minutesChoice(), session: session && { taskId: session.taskId, title: session.title } };
+}
+
+/// Minutos de la ronda en curso que ya pasaron (al terminarla antes de tiempo).
+function elapsedMinutes() {
+  if (!session || session.isRest || session.alerted === session.end) return 0;
+  return Math.max(0, (session.minutes * 60000 - remaining()) / 60000);
+}
+
 /// Abre la elección de minutos para una tarea.
 export function prepare(taskId) {
   const task = S.taskById(taskId);
@@ -106,6 +138,7 @@ function tick() {
   // Cada minuto (o al terminar) se redibujan los puntos y los textos.
   const minuteMark = Math.floor((length(session) - left) / 60000);
   if (left === 0 && session.alerted !== session.end) {
+    if (!session.isRest) logFocus({ rounds: 1, minutes: session.minutes });
     session.alerted = session.end;
     persist();
     alert();
@@ -250,10 +283,14 @@ function start(minutes) {
 }
 
 function stop() {
+  // Lo que alcanzaste a enfocar de una ronda sin terminar también cuenta.
+  logFocus({ minutes: elapsedMinutes() });
   session = null;
   pending = null;
   persist();
   hide();
+  // HOY muestra lo enfocado: que se redibuje.
+  S.bus.dispatchEvent(new Event("change"));
 }
 
 async function onClick(e) {

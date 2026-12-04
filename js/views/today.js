@@ -1,10 +1,12 @@
-// HOY: saludo, fecha gigante, avance del día y próxima junta; luego agenda y
-// tareas; al lado, la semana, los proyectos activos y lo que no tiene fecha.
+// HOY: saludo, fecha gigante, avance del día, próxima junta y un vistazo a
+// mañana; luego agenda, tareas y la bandeja (lo que no tiene día); al lado, la
+// semana, los proyectos activos y el enfoque.
 // Ancha: tres columnas (fecha fija · lo de hoy · resumen).
 
 import * as D from "../dates.js";
 import * as S from "../store.js";
 import { esc, icon, progressDots } from "../ui.js";
+import * as focus from "./focus.js";
 import { addField, dueRow, eventRow, projectRow, taskList, videoName } from "./parts.js";
 
 export function render(now = Date.now()) {
@@ -40,6 +42,7 @@ export function render(now = Date.now()) {
           ${progressDots({ title: "Día", total: 24, filled: Math.floor(D.dayProgress(now) * 24) })}
         </div>
         ${next ? `<div data-cascade="3">${nextCard(next, now)}</div>` : ""}
+        ${tomorrow(now, "hero")}
       </header>
 
       <div class="today-main">
@@ -55,6 +58,9 @@ export function render(now = Date.now()) {
           ${tasks.length ? taskList(tasks, { day: now }) : ""}
           ${addField({ day: D.startOfDay(now), placeholder: tasks.length ? "Añadir tarea…" : "Día libre. Añade una tarea…" })}
         </section>
+
+        ${inboxBlock(inbox)}
+        ${tomorrow(now, "main")}
       </div>
 
       <aside class="today-side" aria-label="Resumen">
@@ -69,14 +75,89 @@ export function render(now = Date.now()) {
           <ul class="project-rows" role="list">${active.map(projectRow).join("")}</ul>
         </section>` : ""}
 
-        ${inbox.length ? `
-        <section class="panel" data-cascade="8" aria-labelledby="h-inbox">
-          <h2 class="caption" id="h-inbox">Sin fecha <span class="count">${inbox.length}</span></h2>
-          ${taskList(inbox.slice(0, 6), { day: now, compact: true })}
-          ${inbox.length > 6 ? `<p class="sub more">Y ${inbox.length - 6} más. Búscalas con ⌘K.</p>` : ""}
-        </section>` : ""}
+        ${focusPanel(tasks)}
       </aside>
     </div>`;
+}
+
+/// MAÑANA: juntas, entregas y cuántas tareas, para cerrar el día sabiendo qué
+/// viene. Un clic lleva a ese día en Semana. Si mañana no hay nada, no aparece.
+/// Va bajo la fecha en pantalla ancha (`hero`) y al final en la angosta (`main`).
+function tomorrow(now, where) {
+  const day = D.addDays(D.startOfDay(now), 1);
+  const events = S.eventsOn(day);
+  const dues = S.dueProjects(day);
+  const tasks = S.tasksOn(day, now).filter((t) => !t.isDone);
+  if (!events.length && !dues.length && !tasks.length) return "";
+  const shown = events.slice(0, 3);
+  const count = tasks.length === 1 ? "1 tarea" : `${tasks.length} tareas`;
+  return `
+        <section class="tomorrow is-${where}" data-cascade="${where === "hero" ? 4 : 7}" aria-labelledby="h-tomorrow-${where}">
+          <h2 class="caption" id="h-tomorrow-${where}">
+            <button class="tomorrow-link" data-action="go-week-day" data-day="${day}" aria-label="Mañana, ${esc(D.longDay(day))}. Abrir en Semana">Mañana · ${D.weekdayShort(day)} ${D.dayOfMonth(day)}${icon("right", 14)}</button>
+          </h2>
+          <ul class="tomorrow-list" role="list">
+            ${dues.map((p) => `
+            <li class="tomorrow-due">
+              <a href="#/proyectos/${encodeURIComponent(p.recordName)}">${icon("flag", 14)}<span>Entrega: ${esc(p.name)}</span><span class="num">${Math.round(S.progress(p) * 100)}%</span></a>
+            </li>`).join("")}
+            ${shown.map((e) => `
+            <li class="tomorrow-event"><span class="tomorrow-time">${e.isAllDay ? "Todo el día" : D.time(e.start)}</span><span class="tomorrow-title">${esc(e.title)}</span></li>`).join("")}
+          </ul>
+          <p class="tomorrow-sum">${[
+            events.length > shown.length ? `y ${events.length - shown.length} ${events.length - shown.length === 1 ? "junta" : "juntas"} más` : "",
+            tasks.length ? count : "Sin tareas todavía",
+          ].filter(Boolean).join(" · ")}</p>
+        </section>`;
+}
+
+/// BANDEJA: lo que anotaste sin día ni proyecto. Un clic lo pasa a hoy o a
+/// mañana; y aquí mismo se anota algo rápido sin fecha.
+function inboxBlock(inbox) {
+  const shown = inbox.slice(0, 6);
+  const today = D.startOfDay();
+  return `
+        <section class="block inbox" data-cascade="6" aria-labelledby="h-inbox">
+          <h2 class="caption" id="h-inbox">Bandeja${inbox.length ? ` <span class="count">${inbox.length}</span>` : ""}</h2>
+          ${shown.length ? `
+          <ul class="tasks" role="list">${shown.map((t) => {
+            const id = esc(t.recordName);
+            return `
+            <li class="task inbox-task${t.pending ? " is-pending" : ""}" data-id="${id}" draggable="${!t.pending}">
+              <button class="check" data-action="toggle" data-id="${id}" aria-pressed="false" aria-label="Marcar «${esc(t.title)}» como hecha"></button>
+              <button class="task-main" data-action="open-task" data-id="${id}">
+                <span class="task-title">${t.priority > 0 ? `<span class="prio" aria-label="Prioridad ${S.PRIORITIES[Math.min(3, t.priority)].toLowerCase()}">${"!".repeat(Math.min(3, t.priority))}</span>` : ""}${esc(t.title)}</span>
+              </button>
+              <span class="inbox-when">
+                <button class="inbox-day" data-action="inbox-day" data-id="${id}" data-day="${today}" aria-label="Pasar «${esc(t.title)}» a hoy">Hoy</button>
+                <button class="inbox-day" data-action="inbox-day" data-id="${id}" data-day="${D.addDays(today, 1)}" aria-label="Pasar «${esc(t.title)}» a mañana">Mañana</button>
+              </span>
+            </li>`;
+          }).join("")}</ul>
+          ${inbox.length > shown.length ? `<p class="sub more">Y ${inbox.length - shown.length} más. Búscalas con ⌘K.</p>` : ""}` : ""}
+          ${addField({ placeholder: inbox.length ? "Anotar sin fecha…" : "Anota algo sin fecha…" })}
+        </section>`;
+}
+
+/// ENFOQUE: empezar un Pomodoro con la siguiente tarea de hoy, y lo enfocado hoy.
+function focusPanel(tasks) {
+  const stats = focus.today();
+  const next = tasks.find((t) => !t.isDone && t.isActive) ?? tasks.find((t) => !t.isDone);
+  const label = stats.rounds === 1 ? "1 ronda" : `${stats.rounds} rondas`;
+  return `
+        <section class="panel focus-panel" data-cascade="8" aria-labelledby="h-focus">
+          <h2 class="caption" id="h-focus">Enfoque</h2>
+          ${stats.session ? `
+          <p class="focus-panel-task"><span class="sub">En curso</span>${esc(stats.session.title)}</p>
+          <button class="btn btn-solid btn-small" data-action="focus" data-id="${esc(stats.session.taskId)}">${icon("timer", 16)}Volver al enfoque</button>` : next ? `
+          <p class="focus-panel-task"><span class="sub">Siguiente</span>${esc(next.title)}</p>
+          <button class="btn btn-solid btn-small" data-action="focus" data-id="${esc(next.recordName)}">${icon("timer", 16)}Empezar ${stats.minutesChoice} min</button>` : `
+          <p class="sub">No te quedan tareas hoy.</p>`}
+          <div class="focus-panel-stats">
+            <span class="focus-panel-dots" aria-hidden="true">${Array.from({ length: Math.max(stats.goal, stats.rounds) }, (_, i) => `<i class="${i < stats.rounds ? "is-on" : ""}"></i>`).join("")}</span>
+            <span class="sub">${stats.rounds || stats.minutes ? `${label} hoy · ${stats.minutes} min` : "Aún no te enfocas hoy"}</span>
+          </div>
+        </section>`;
 }
 
 /// Los siete días de esta semana con lo pendiente de cada uno; un clic lleva al día.

@@ -350,6 +350,11 @@ document.addEventListener("click", (e) => {
     case "open-task": return task && !task.pending && editor.open(id);
     case "focus": return task && focus.prepare(id);
     case "tomorrow": return task && S.updateTask(task, { day: D.addDays(D.startOfDay(), 1) }).then(() => toast(`«${task.title}» pasó a mañana.`));
+    case "inbox-day": {
+      if (!task || task.pending) return;
+      const day = Number(target.dataset.day);
+      return S.updateTask(task, { day }).then(() => toast(`«${task.title}» pasó a ${day === D.startOfDay() ? "hoy" : "mañana"}.`));
+    }
     case "add": return parseRoute().tab === "proyectos" ? quick.open("project", groupPreset()) : quick.open("task");
     case "new-project": return quick.open("project", groupPreset());
     case "search": return search.open();

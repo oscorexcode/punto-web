@@ -16,7 +16,11 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
 ## Qué hace
 
 - **Hoy**: el día en grande, cuánto del día ya pasó, la próxima junta, la
-  agenda, las tareas de hoy (con las atrasadas) y los proyectos activos.
+  agenda, las tareas de hoy (con las atrasadas) y los proyectos activos. Además:
+  un vistazo a **mañana** (juntas, entregas y cuántas tareas), la **bandeja**
+  (lo que anotaste sin día, con «Hoy» y «Mañana» para darle uno) y **enfoque**
+  (empezar un Pomodoro con la siguiente tarea y lo enfocado hoy, guardado en
+  este navegador).
 - **Semana**: franjas de lunes a domingo, de claro a oscuro. Puedes arrastrar
   tareas de un día a otro.
 - **Mes**: calendario de puntos, el año en semanas y la agenda del día elegido.

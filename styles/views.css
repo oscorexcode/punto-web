@@ -200,6 +200,53 @@
   background: var(--on-inverted); color: var(--inverted); font-size: 14px; font-weight: 700;
 }
 
+/* MAÑANA: bajo la fecha, separado por una línea, como el renglón del nombre. */
+.tomorrow { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.tomorrow.is-hero { display: none; }
+@media (min-width: 900px) {
+  .tomorrow.is-hero { display: grid; }
+  .tomorrow.is-main { display: none; }
+}
+.tomorrow-link { display: inline-flex; align-items: center; gap: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; padding: 4px 0; }
+.tomorrow-link:hover { color: var(--ink); }
+.tomorrow-list { display: grid; gap: 10px; }
+.tomorrow-list:empty { display: none; }
+.tomorrow-event { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.tomorrow-time { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tomorrow-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tomorrow-due a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-weight: 600; }
+.tomorrow-due a span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tomorrow-due a:hover span:nth-child(2) { text-decoration: underline; text-underline-offset: 3px; }
+.tomorrow-due .num { font-size: 13px; color: var(--ink-2); }
+.tomorrow-sum { font-size: 13px; color: var(--ink-2); }
+
+/* BANDEJA: tareas sin día, con «Hoy» y «Mañana» para darles uno. */
+.inbox-task { align-items: center; }
+.inbox-when { display: flex; gap: 6px; flex: none; }
+.inbox-day {
+  min-height: 32px; padding: 0 12px; border-radius: var(--radius-pill);
+  font-size: 13px; font-weight: 600; color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color .12s, color .12s;
+}
+.inbox-day:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+@media (hover: hover) and (min-width: 900px) {
+  .inbox-task .inbox-when { opacity: 0; transition: opacity .15s; }
+  .inbox-task:hover .inbox-when, .inbox-task:focus-within .inbox-when { opacity: 1; }
+}
+
+/* ENFOQUE: la siguiente tarea, el botón para empezar y lo enfocado hoy. */
+.focus-panel { display: grid; gap: var(--s-3); justify-items: start; }
+.focus-panel .caption { margin-bottom: 0; }
+.focus-panel-task { display: grid; gap: 2px; font-weight: 600; line-height: 1.3; }
+.focus-panel-task .sub { font-weight: 400; font-size: 12px; }
+.focus-panel .btn { display: inline-flex; align-items: center; gap: 8px; }
+.focus-panel-stats { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.focus-panel-dots { display: flex; gap: 4px; }
+.focus-panel-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-off); }
+.focus-panel-dots i.is-on { background: var(--ink); }
+.focus-panel-stats .sub { font-size: 13px; }
+
 /* Media: fecha a la izquierda; lo de hoy y el resumen, uno bajo otro. */
 @media (min-width: 900px) {
   .today { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
