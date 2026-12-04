@@ -1,5 +1,6 @@
-// PROYECTOS: tarjetas apiladas como en una cartera. Al abrir uno, sus tareas en
-// un tablero (Por hacer, En curso, Hecho) entre el que se arrastran.
+// PROYECTOS: tarjetas apiladas como en una cartera (celular) o en cuadrícula
+// (pantalla ancha). Al abrir uno, sus tareas en un tablero (Por hacer, En curso,
+// Hecho) entre el que se arrastran.
 
 import * as D from "../dates.js";
 import * as S from "../store.js";
@@ -14,7 +15,7 @@ export function render() {
       <header class="view-head" data-cascade="0">
         <div>
           <p class="caption">Proyectos</p>
-          <h1 class="display projects-count">${projects.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
+          <h1 class="display view-title">${projects.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
         </div>
         <button class="icon-btn" data-action="new-project" aria-label="Nuevo proyecto" title="Nuevo proyecto">${icon("plus")}</button>
       </header>
@@ -35,6 +36,7 @@ function card(project) {
   const progress = S.progress(project);
   const pct = Math.round(progress * 100);
   const due = project.dueDate != null ? D.due(project.dueDate) : "Sin fecha de entrega";
+  const next = tasks.filter((t) => !t.isDone).sort(S.order)[0];
   return `
     <a class="card tone-${tone(project.tone)}" href="#/proyectos/${encodeURIComponent(project.recordName)}"
        aria-label="${esc(project.name)}. ${project.isShared ? "Compartido. " : ""}${pct} por ciento. ${due}">
@@ -43,6 +45,7 @@ function card(project) {
         <span class="num">${pct}%</span>
       </span>
       <span class="card-due">${project.isShared ? icon("people", 14) : ""}${due}</span>
+      ${next ? `<span class="card-next">Sigue: ${esc(next.title)}</span>` : ""}
       <span class="card-dots" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i class="${i < progress * 12 ? "on" : ""}"></i>`).join("")}</span>
       <span class="card-foot">
         <span>${tasks.length ? `${done} de ${tasks.length} tareas` : "Sin tareas"} · creado ${D.dayMonth(project.createdAt)}</span>

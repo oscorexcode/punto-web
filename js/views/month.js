@@ -1,5 +1,6 @@
 // MES: calendario de puntos. Días pasados rellenos, hoy con anillo, futuros en
-// gris. Al elegir un día se ve su agenda; abajo, el año en 52 puntos.
+// gris. Al elegir un día se ve su agenda al lado (ancha) o abajo; bajo el
+// calendario, el año en 52 puntos.
 
 import * as D from "../dates.js";
 import * as S from "../store.js";
@@ -35,20 +36,19 @@ export function render(now = Date.now()) {
 
   return `
     <div class="month">
-      <div class="month-cal">
-        <header class="view-head" data-cascade="0">
-          <div>
-            <p class="caption">Mes</p>
-            <h1 class="display month-name">${D.month(view.monthStart)}</h1>
-            <p class="year-line">${D.year(view.monthStart)}</p>
-          </div>
-          <div class="nav-buttons">
-            ${isCurrent ? "" : `<button class="text-btn" data-action="month-today">Hoy</button>`}
-            <button class="icon-btn" data-action="month-prev" aria-label="Mes anterior" title="Mes anterior (←)">${icon("left")}</button>
-            <button class="icon-btn" data-action="month-next" aria-label="Mes siguiente" title="Mes siguiente (→)">${icon("right")}</button>
-          </div>
-        </header>
+      <header class="view-head month-head" data-cascade="0">
+        <div>
+          <p class="caption">Mes · ${D.year(view.monthStart)}</p>
+          <h1 class="display view-title">${D.month(view.monthStart)}</h1>
+        </div>
+        <div class="nav-buttons">
+          ${isCurrent ? "" : `<button class="text-btn" data-action="month-today">Hoy</button>`}
+          <button class="icon-btn" data-action="month-prev" aria-label="Mes anterior" title="Mes anterior (←)">${icon("left")}</button>
+          <button class="icon-btn" data-action="month-next" aria-label="Mes siguiente" title="Mes siguiente (→)">${icon("right")}</button>
+        </div>
+      </header>
 
+      <div class="month-cal">
         <div class="dot-grid" role="group" aria-label="${D.month(view.monthStart)} ${D.year(view.monthStart)}">
           <div class="dot-row weekdays" data-cascade="1">
             ${D.weekdayInitials.map((l) => `<span aria-hidden="true">${l}</span>`).join("")}
@@ -64,7 +64,7 @@ export function render(now = Date.now()) {
         </div>
       </div>
 
-      <section class="month-day" data-cascade="9" aria-labelledby="h-month-day">
+      <section class="month-day panel" data-cascade="9" aria-labelledby="h-month-day">
         <h2 class="caption" id="h-month-day">${title}</h2>
         ${dayAgenda(view.selected, now)}
       </section>

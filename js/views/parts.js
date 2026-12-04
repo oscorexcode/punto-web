@@ -5,15 +5,19 @@ import * as D from "../dates.js";
 import * as S from "../store.js";
 import { esc, icon } from "../ui.js";
 
-export function taskRow(task, { day = Date.now(), hideProject = false, tools = true } = {}) {
+/// `compact`: para las columnas de SEMANA (solo título y hora, sin herramientas).
+export function taskRow(task, { day = Date.now(), hideProject = false, tools = true, compact = false } = {}) {
   const marks = "!".repeat(Math.max(0, Math.min(3, task.priority)));
-  const detail = S.taskDetail(task, day, { hideProject });
+  const detail = compact
+    ? (task.minuteOfDay != null && task.day != null ? D.clock(task.minuteOfDay, task.day) : "")
+    : S.taskDetail(task, day, { hideProject });
+  if (compact) tools = false;
   const label = task.isDone ? `Desmarcar «${task.title}»` : `Marcar «${task.title}» como hecha`;
   const id = esc(task.recordName);
   // En el tablero del proyecto la columna ya dice «En curso».
   const live = task.isActive && !task.isDone && !hideProject;
   return `
-    <li class="task${task.isDone ? " is-done" : ""}${live ? " is-active" : ""}${task.pending ? " is-pending" : ""}"
+    <li class="task${compact ? " is-compact" : ""}${task.isDone ? " is-done" : ""}${live ? " is-active" : ""}${task.pending ? " is-pending" : ""}"
         data-id="${id}" draggable="${!task.pending}">
       <button class="check" data-action="toggle" data-id="${id}" aria-pressed="${task.isDone}" aria-label="${esc(label)}"></button>
       <button class="task-main" data-action="open-task" data-id="${id}">
@@ -33,10 +37,18 @@ export function taskList(tasks, options) {
   return `<ul class="tasks" role="list">${tasks.map((t) => taskRow(t, options)).join("")}</ul>`;
 }
 
-export function eventRow(event, now = Date.now()) {
+export function eventRow(event, now = Date.now(), { compact = false } = {}) {
   const time = event.isAllDay ? "Todo el día" : D.time(event.start);
   const past = event.end < now;
   const video = event.meetURL ? videoName(event.meetURL) : null;
+  if (compact) {
+    return `
+    <li class="event is-compact${past ? " is-past" : ""}">
+      <span class="event-time">${time}</span>
+      <span class="event-title">${esc(event.title)}</span>
+      ${video && !past ? `<a class="join-icon" href="${esc(event.meetURL)}" target="_blank" rel="noopener" aria-label="Unirse por ${video}" title="Unirse por ${video}">${icon("video", 14)}</a>` : ""}
+    </li>`;
+  }
   return `
     <li class="event${past ? " is-past" : ""}">
       <span class="event-time">${time}</span>
@@ -107,19 +119,30 @@ export function addField({ day = null, project = null, placeholder = "Añadir ta
 }
 
 /// Lo que hay en un día: entregas, eventos y tareas (SEMANA y MES).
-export function dayAgenda(day, now = Date.now()) {
+export function dayAgenda(day, now = Date.now(), { compact = false } = {}) {
   const dues = S.dueProjects(day);
   const events = S.eventsOn(day);
   const tasks = S.tasksOn(day, now);
   const canAdd = D.startOfDay(day) >= D.startOfDay(now);
   const empty = !dues.length && !events.length && !tasks.length;
+  const placeholder = compact ? "Añadir…" : empty ? "Nada aún. Añade una tarea…" : "Añadir tarea…";
   return `
-    <div class="agenda">
-      ${dues.length || events.length ? `<ul class="events" role="list">${dues.map(dueRow).join("")}${events.map((e) => eventRow(e, now)).join("")}</ul>` : ""}
-      ${tasks.length ? taskList(tasks, { day }) : ""}
-      ${empty && !canAdd ? `<p class="empty">Nada este día.</p>` : ""}
-      ${canAdd ? addField({ day, placeholder: empty ? "Nada aún. Añade una tarea…" : "Añadir tarea…" }) : ""}
+    <div class="agenda${compact ? " is-compact" : ""}">
+      ${dues.length || events.length ? `<ul class="events" role="list">${dues.map(compact ? dueChip : dueRow).join("")}${events.map((e) => eventRow(e, now, { compact })).join("")}</ul>` : ""}
+      ${tasks.length ? taskList(tasks, { day, compact }) : ""}
+      ${empty && !canAdd ? `<p class="empty">${compact ? "Libre" : "Nada este día."}</p>` : ""}
+      ${canAdd ? addField({ day, placeholder }) : ""}
     </div>`;
+}
+
+/// Entrega de un proyecto, en corto (columnas de SEMANA).
+function dueChip(project) {
+  return `
+    <li>
+      <a class="due-chip tone-${tone(project.tone)}" href="#/proyectos/${encodeURIComponent(project.recordName)}">
+        ${icon("flag", 13)}<span>${esc(project.name)}</span>
+      </a>
+    </li>`;
 }
 
 export const tone = (t) => Math.max(0, Math.min(3, t | 0));

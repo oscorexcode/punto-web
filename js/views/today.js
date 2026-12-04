@@ -1,5 +1,6 @@
-// HOY: saludo, fecha gigante, avance del día, próxima junta, agenda, tareas y
-// proyectos activos. En pantallas anchas, la fecha se queda fija a la izquierda.
+// HOY: saludo, fecha gigante, avance del día y próxima junta; luego agenda y
+// tareas; al lado, la semana, los proyectos activos y lo que no tiene fecha.
+// Ancha: tres columnas (fecha fija · lo de hoy · resumen).
 
 import * as D from "../dates.js";
 import * as S from "../store.js";
@@ -13,6 +14,7 @@ export function render(now = Date.now()) {
   const next = S.nextEvent(now);
   const active = S.sortedProjects().filter(S.isActiveProject);
   const pending = tasks.filter((t) => !t.isDone).length;
+  const inbox = S.inbox();
 
   return `
     <div class="today">
@@ -40,7 +42,7 @@ export function render(now = Date.now()) {
         ${next ? `<div data-cascade="3">${nextCard(next, now)}</div>` : ""}
       </header>
 
-      <div class="today-lists">
+      <div class="today-main">
         <section class="block" data-cascade="4" aria-labelledby="h-agenda">
           <h2 class="caption" id="h-agenda">Agenda</h2>
           ${events.length || dues.length
@@ -53,14 +55,50 @@ export function render(now = Date.now()) {
           ${tasks.length ? taskList(tasks, { day: now }) : ""}
           ${addField({ day: D.startOfDay(now), placeholder: tasks.length ? "Añadir tarea…" : "Día libre. Añade una tarea…" })}
         </section>
+      </div>
+
+      <aside class="today-side" aria-label="Resumen">
+        <section class="panel" data-cascade="6" aria-labelledby="h-week">
+          <h2 class="caption" id="h-week"><a href="#/semana">Esta semana</a></h2>
+          ${weekStrip(now)}
+        </section>
 
         ${active.length ? `
-        <section class="block" data-cascade="6" aria-labelledby="h-projects">
-          <h2 class="caption" id="h-projects">Proyectos</h2>
+        <section class="panel" data-cascade="7" aria-labelledby="h-projects">
+          <h2 class="caption" id="h-projects"><a href="#/proyectos">Proyectos</a> <span class="count">${active.length}</span></h2>
           <ul class="project-rows" role="list">${active.map(projectRow).join("")}</ul>
         </section>` : ""}
-      </div>
+
+        ${inbox.length ? `
+        <section class="panel" data-cascade="8" aria-labelledby="h-inbox">
+          <h2 class="caption" id="h-inbox">Sin fecha <span class="count">${inbox.length}</span></h2>
+          ${taskList(inbox.slice(0, 6), { day: now, compact: true })}
+          ${inbox.length > 6 ? `<p class="sub more">Y ${inbox.length - 6} más. Búscalas con ⌘K.</p>` : ""}
+        </section>` : ""}
+      </aside>
     </div>`;
+}
+
+/// Los siete días de esta semana con lo pendiente de cada uno; un clic lleva al día.
+function weekStrip(now) {
+  const start = D.startOfWeek(now);
+  const today = D.startOfDay(now);
+  return `
+    <ol class="week-strip" role="list">
+      ${Array.from({ length: 7 }, (_, i) => {
+        const day = D.addDays(start, i);
+        const count = day < today ? 0 : S.countOn(day, now);
+        const state = day === today ? " is-today" : day < today ? " is-past" : "";
+        return `
+        <li>
+          <button class="strip-day${state}" data-action="go-week-day" data-day="${day}" aria-label="${D.longDay(day)}${count ? `, ${count} pendientes` : ""}">
+            <span class="strip-name">${D.weekdayInitials[i]}</span>
+            <span class="strip-num">${D.dayOfMonth(day)}</span>
+            <span class="strip-dots" aria-hidden="true">${"<i></i>".repeat(Math.min(count, 3))}</span>
+          </button>
+        </li>`;
+      }).join("")}
+    </ol>`;
 }
 
 function nextCard(event, now) {

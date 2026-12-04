@@ -29,6 +29,15 @@
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Roboto Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
 
   --gutter: 24px;
+
+  /* Sistema de espacio: todo sale de esta escala (4 · 8 · 12 · 16 · 24 · 32 · 48 · 64). */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+  /* Ancho máximo del contenido y separación entre columnas. */
+  --content: 1320px;
+  --col-gap: clamp(24px, 2.6vw, 40px);
+  /* Título de cada sección (SEMANA 49, DICIEMBRE, 4 ACTIVOS): el mismo en todas. */
+  --title: clamp(48px, 5.4vw, 80px);
+
   --radius-card: 22px;
   --radius-control: 14px;
   --radius-pill: 999px;
@@ -132,6 +141,15 @@ img, svg { display: block; }
 
 .num { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
 .sub { font-size: 14px; color: var(--ink-2); }
+
+/* Panel: agrupa una columna (agenda de un día, proyectos de hoy). Solo en pantallas anchas. */
+.panel {
+  padding: var(--s-5);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
+}
+.panel > .caption:first-child { margin-bottom: var(--s-3); }
 .empty { color: var(--ink-3); padding: 6px 0; }
 
 .brand, .rail-brand, .signin-brand { font-family: var(--display); font-weight: 900; letter-spacing: -.04em; }

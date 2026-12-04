@@ -242,6 +242,8 @@ function findByKey(key) {
 }
 
 window.addEventListener("hashchange", route);
+// SEMANA cambia de franjas a columnas según el ancho.
+week.wide.addEventListener("change", () => { if (parseRoute().tab === "semana") render(); });
 S.bus.addEventListener("change", () => {
   render();
   editor.refresh();
@@ -281,6 +283,13 @@ document.addEventListener("click", (e) => {
     case "search": return search.open();
     case "refresh": return S.load();
     case "sign-out": return auth?.signOut();
+    case "go-week-day": {
+      const day = Number(target.dataset.day);
+      week.view.weekStart = D.startOfWeek(day);
+      week.view.open = day;
+      location.hash = "#/semana";
+      return;
+    }
     case "install": return installPrompt?.prompt();
     case "week-prev": week.move(-1); return render();
     case "week-next": week.move(1); return render();
