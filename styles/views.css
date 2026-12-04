@@ -404,6 +404,9 @@ button.day-dot:hover { transform: scale(1.06); }
   font: 900 30px/1 var(--display); font-stretch: condensed; text-transform: uppercase;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* Como en la app: el nombre se achica (hasta 22 px) antes de cortarse. */
+.card { container-type: inline-size; }
+.card-name { font-size: clamp(22px, 8.6cqi, 30px); }
 .card-due { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; opacity: .65; }
 .card-next { margin-top: var(--s-3); font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-dots { display: flex; justify-content: space-between; margin-top: auto; }
@@ -594,8 +597,19 @@ button.day-dot:hover { transform: scale(1.06); }
 .group-tools .text-btn:hover { color: var(--ink); }
 .group-tools .text-btn:disabled { opacity: .35; pointer-events: none; }
 .group-tools .danger { color: var(--danger); }
-.group-head { margin: var(--s-5) 0 var(--s-3); }
-.group-head:first-of-type { margin-top: 0; }
+/* Con «Todos» y grupos, cada grupo es una pila de tarjetas, como en la app.
+   En pantalla ancha las pilas van una al lado de la otra. */
+.group-stack + .group-stack { margin-top: var(--s-6); }
+.group-head { display: flex; align-items: baseline; gap: 4px; margin: 0 0 var(--s-3); }
+.group-head-btn { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; padding: 4px 0; }
+.group-head-btn:hover { color: var(--ink); }
+@media (min-width: 900px) {
+  .group-stacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s-6) var(--s-5); align-items: start; }
+  .group-stack + .group-stack { margin-top: 0; }
+  .wallet.is-stack { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .wallet.is-stack > li + li { margin-top: -118px; }
+  .wallet.is-stack > li:not(:last-child):hover, .wallet.is-stack > li:not(:last-child):focus-within { transform: translateY(-8px); }
+}
 .organizer-note { margin-top: var(--s-4); font-size: 13px; color: var(--ink-2); max-width: 60ch; }
 
 /* Proyectos ocultos: una línea al final de la lista; al abrirla, una fila por proyecto. */

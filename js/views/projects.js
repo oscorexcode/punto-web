@@ -48,11 +48,16 @@ export function render() {
       </header>
       ${all.length ? groupBar(groups, current) : ""}
       ${current && current !== "none" ? groupTools(current, groups) : ""}
-      ${inView.length ? sections.map(([group, list]) => `
-      ${sections.length > 1 ? `<h2 class="caption group-head" data-cascade="${cascade++}">${group === "none" ? "Sin grupo" : esc(group.name)} <span class="count">${list.length}</span></h2>` : ""}
-      <ol class="wallet" role="list">
-        ${list.map((p, i) => `<li data-cascade="${cascade++}" style="--i:${i}">${card(p)}</li>`).join("")}
-      </ol>`).join("") : all.length ? `
+      ${inView.length ? sections.length > 1 ? `
+      <div class="group-stacks">${sections.map(([group, list], n) => `
+        <section class="group-stack" aria-labelledby="stack-${n}">
+          <h2 class="caption group-head" id="stack-${n}" data-cascade="${cascade++}">
+            <button class="group-head-btn" data-action="project-group-filter" data-key="${group === "none" ? "none" : esc(group.key)}" title="Ver solo ${group === "none" ? "los que no tienen grupo" : esc(group.name)}">${group === "none" ? "Sin grupo" : esc(group.name)}</button>
+            <span class="count">${list.length}</span>
+          </h2>
+          ${wallet(list, () => cascade++, true)}
+        </section>`).join("")}
+      </div>` : wallet(inView, () => cascade++) : all.length ? `
       <div class="empty-state" data-cascade="2">
         <p>${current ? `Este grupo está vacío. Para poner aquí un proyecto, ábrelo y en Grupo elige «${current === "none" ? "Sin grupo" : esc(current.name)}», o crea uno nuevo.` : "Todos tus proyectos están ocultos."}</p>
         ${current ? `<button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>` : ""}
@@ -64,6 +69,15 @@ export function render() {
       ${hidden.length ? hiddenSection(hidden, cascade) : ""}
       ${S.state.organizerLocal ? `<p class="organizer-note">Tus grupos se guardan en este navegador hasta que actualices Punto. en el iPhone; después se sincronizan solos.</p>` : ""}
     </div>`;
+}
+
+/// La cartera: tarjetas apiladas. `stack`: también en pantalla ancha (un grupo
+/// es una pila, como en la app); si no, ahí se abre en cuadrícula.
+function wallet(list, next, stack = false) {
+  return `
+      <ol class="wallet${stack ? " is-stack" : ""}" role="list">
+        ${list.map((p, i) => `<li data-cascade="${next()}" style="--i:${i}">${card(p)}</li>`).join("")}
+      </ol>`;
 }
 
 const inGroup = (project, group) => (group === "none" ? !S.groupOf(project) : S.groupOf(project) === group);
