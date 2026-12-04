@@ -95,6 +95,7 @@ export function renderDetail(id) {
             </div>
           </header>
 
+          ${project.isShared ? boardAssignee(project) : ""}
           <div class="board" data-cascade="3">
             ${columns.map(([stage, title, list]) => `
             <section class="column" data-drop-stage="${stage}" data-project="${pid}" aria-labelledby="col-${stage}">
@@ -134,12 +135,37 @@ export function renderDetail(id) {
             </form>
             <p class="links-hint">Pega la dirección. Para darle nombre, escríbelo antes: <em>Diseño figma.com/…</em></p>
           </section>
+
+          <div class="project-danger" data-cascade="6">
+            ${project.scope === "shared"
+              ? `<p class="links-hint">Te compartieron este proyecto. Para salir de él, hazlo desde el iPhone: Personas › Salir del proyecto.</p>`
+              : `<button class="btn btn-quiet btn-small danger" data-action="project-delete" data-id="${pid}">${icon("trash", 16)}Eliminar proyecto</button>`}
+          </div>
         </aside>
       </div>
     </div>`;
 }
 
 const TONES = ["Negro", "Gris oscuro", "Gris", "Hueso"];
+
+/// Para quién son las tareas que se añaden en el tablero (tú, si no cambias nada).
+export const newAssignee = {};
+
+function boardAssignee(project) {
+  const pid = project.recordName;
+  if (!S.state.members[pid]) S.loadMembers(project);
+  const people = S.assignable(project);
+  const chosen = newAssignee[pid] ?? S.state.me;
+  return `
+          <div class="board-assignee" data-cascade="3">
+            <label for="assignee-${esc(pid)}">Las tareas nuevas son para</label>
+            <select id="assignee-${esc(pid)}" data-action="board-assignee" data-id="${esc(pid)}">
+              <option value="" ${chosen === "" ? "selected" : ""}>Nadie</option>
+              ${people.some((m) => m.isMe) ? "" : `<option value="${esc(S.state.me ?? "")}" ${chosen === S.state.me ? "selected" : ""}>Ti</option>`}
+              ${people.map((m) => `<option value="${esc(m.assignID)}" ${chosen === m.assignID ? "selected" : ""}>${esc(m.isMe ? "Ti" : m.label)}</option>`).join("")}
+            </select>
+          </div>`;
+}
 
 /// Creado · Quedan · Entrega, como en la app.
 function dates(project) {

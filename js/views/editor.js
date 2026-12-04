@@ -136,6 +136,7 @@ function render() {
             ${inShared ? `<small>Está en un proyecto compartido: se queda en él.</small>` : ""}
           </span>
         </label>
+        ${task.project?.isShared ? assigneeField(task) : ""}
       </div>
 
       <section class="subtasks" aria-labelledby="h-steps">
@@ -162,6 +163,27 @@ function render() {
         <button class="btn btn-quiet danger" data-action="delete">${icon("trash", 18)}Eliminar</button>
       </footer>
     </div>`;
+}
+
+/// «Asignada a»: nadie o alguien del proyecto (aunque aún no acepte), como en la app.
+function assigneeField(task) {
+  const loaded = !!S.state.members[task.project.recordName];
+  if (!loaded) S.loadMembers(task.project);
+  const people = S.assignable(task.project);
+  const known = !task.assigneeID || people.some((m) => m.assignID === task.assigneeID);
+  const current = task.assigneeID === S.state.me ? "Tú" : task.assigneeName || "Otra persona";
+  return `
+        <label class="field">
+          <span class="field-label">Asignada a</span>
+          <span class="field-control">
+            <select name="assignee" ${loaded ? "" : "disabled"}>
+              <option value="">Nadie</option>
+              ${known ? "" : `<option value="${esc(task.assigneeID)}" selected>${esc(current)}</option>`}
+              ${people.map((m) => `<option value="${esc(m.assignID)}" ${m.assignID === task.assigneeID ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+            </select>
+            ${loaded ? (task.assigneeID?.startsWith("invitado:") ? `<small>Le aparecerá en su Hoy en cuanto acepte la invitación.</small>` : "") : `<small>Trayendo a las personas del proyecto…</small>`}
+          </span>
+        </label>`;
 }
 
 function onClick(e) {
@@ -207,6 +229,7 @@ function onChange(e) {
     case "minuteOfDay": return S.updateTask(task, { minuteOfDay: D.fromInputTime(el.value) });
     case "repeatRaw": return S.updateTask(task, { repeatRaw: el.value });
     case "projectRef": return S.updateTask(task, { projectRef: el.value || null });
+    case "assignee": return S.assignTask(task, el.value || null);
     case "step-toggle":
       return S.updateTask(task, { subtasks: task.subtasks.map((s) => (s.id === el.dataset.step ? { ...s, isDone: el.checked } : s)) });
   }

@@ -22,9 +22,11 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
 - **Mes**: calendario de puntos, el año en semanas y la agenda del día elegido.
 - **Proyectos**: tarjetas apiladas y, dentro de cada proyecto, su tablero
   *Por hacer / En curso / Hecho*, que también acepta arrastrar. Ahí mismo se
-  cambian la fecha de entrega y el tono.
+  cambian la fecha de entrega y el tono. En uno compartido eliges para quién
+  son las tareas nuevas. El dueño puede eliminarlo (con sus tareas o
+  dejándolas sueltas); quien es invitado sale desde el iPhone.
 - **Hoja de tarea**: título, día, hora, repetición, prioridad, estado, proyecto,
-  subtareas y notas. Todo se guarda al cambiarlo, como en la app.
+  a quién se le asignó (en proyectos compartidos), subtareas y notas. Todo se guarda al cambiarlo, como en la app.
 - **Añadir (+ o N)**: una tarea o un proyecto.
 - **Buscar (⌘K o /)**: tareas, proyectos y eventos.
 - **Modo enfoque**: rondas de 15, 25 o 50 minutos con descansos de 5.
@@ -103,5 +105,5 @@ desde Xcode, usa `"development"` y crea el token en ese entorno.
   resumen del domingo solo llega al iPhone.
 - El aviso de cada tarea se pone en el iPhone; la web lo respeta.
 - El modo enfoque vive en este navegador; no se sincroniza con el iPhone.
-- Los proyectos no se borran desde la web.
+- Para salir de un proyecto que te compartieron, o invitar a alguien nuevo, usa el iPhone.
 - Las notas muy largas (que Core Data manda como archivo aparte) se ven vacías.

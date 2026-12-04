@@ -7,7 +7,7 @@ import { cloudkitBackend } from "./backends/cloudkit.js";
 import * as notify from "./notify.js";
 import * as prefs from "./prefs.js";
 import * as S from "./store.js";
-import { icon, reducedMotion, toast } from "./ui.js";
+import { confirmDialog, icon, reducedMotion, toast } from "./ui.js";
 import * as editor from "./views/editor.js";
 import * as focus from "./views/focus.js";
 import * as month from "./views/month.js";
@@ -357,6 +357,24 @@ document.addEventListener("click", (e) => {
       S.updateProject(project, { links: project.links.filter((l) => l !== link) });
       return toast(`Quité «${link?.title || "el enlace"}».`);
     }
+    case "project-delete": {
+      const project = S.projectById(id);
+      if (!project) return;
+      const count = S.tasksOf(project).length;
+      const everyone = project.isShared ? " y para las personas con quienes lo compartes" : "";
+      return confirmDialog({
+        title: `¿Eliminar «${project.name}»?`,
+        message: `${count ? `Tiene ${count === 1 ? "1 tarea" : `${count} tareas`}. ` : ""}No se puede deshacer: se borra también en tu iPhone${everyone}.`,
+        confirm: "Eliminar proyecto",
+        alternative: count ? "Eliminar y conservar las tareas" : null,
+        destructive: true,
+      }).then(async (answer) => {
+        if (!answer) return;
+        location.hash = "#/proyectos";
+        const ok = await S.deleteProject(project, { keepTasks: answer === "alt" });
+        if (ok) toast(answer === "alt" ? `Eliminé «${project.name}». Sus tareas quedaron sin proyecto.` : `Eliminé «${project.name}».`);
+      });
+    }
     case "project-tone": {
       const project = S.projectById(id);
       return project && S.updateProject(project, { tone: Number(target.dataset.tone) });
@@ -370,6 +388,7 @@ document.addEventListener("change", (e) => {
   if (!project) return;
   if (el.dataset.action === "project-due") S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
   if (el.dataset.action === "project-notes") saveNotes(project, el.value);
+  if (el.dataset.action === "board-assignee") projects.newAssignee[project.recordName] = el.value;
 });
 
 // Notas del proyecto: se guardan al dejar de escribir, como en la app.
@@ -409,7 +428,13 @@ document.addEventListener("submit", (e) => {
   input.value = "";
   const project = form.dataset.project ? S.projectById(form.dataset.project) : null;
   const day = form.dataset.day ? Number(form.dataset.day) : null;
-  S.addTask({ title, day, project }).then((task) => {
+  const forWhom = project?.isShared && project.recordName in projects.newAssignee ? projects.newAssignee[project.recordName] : undefined;
+  const person = forWhom ? S.assignable(project).find((m) => m.assignID === forWhom) : null;
+  const assignee = forWhom === undefined ? {} : {
+    assigneeID: forWhom || null,
+    assigneeName: !forWhom ? null : person?.name ?? (forWhom === S.state.me ? S.state.userName || null : null),
+  };
+  S.addTask({ title, day, project, ...assignee }).then((task) => {
     if (task && form.dataset.stage === "doing") S.updateTask(task, { isActive: true });
   });
 });

@@ -510,6 +510,17 @@ button.day-dot:hover { transform: scale(1.06); }
 
 .project-hint { font-size: 13px; color: var(--ink-3); }
 
+/* «Las tareas nuevas son para …» en un proyecto compartido. */
+.board-assignee { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); font-size: 13px; color: var(--ink-2); }
+.board-assignee select {
+  min-height: 36px; padding: 0 22px 0 2px; border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0;
+  background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.board-assignee select:hover { border-color: var(--ink); }
+
+.project-danger { display: grid; justify-items: start; gap: var(--s-2); padding-inline: 4px; }
+.project-danger .links-hint { margin: 0; }
+
 .board { display: grid; gap: var(--s-4); }
 .column {
   padding: 16px 16px 8px;
@@ -529,7 +540,8 @@ button.day-dot:hover { transform: scale(1.06); }
   .project-layout { gap: var(--s-4); }
   .project-hero { order: 1; } .project-dates { order: 2; } .project-meters { order: 3; }
   .board { order: 4; margin-top: var(--s-3); } .project-hint { order: 5; }
-  .project-notes { order: 6; } .project-links { order: 7; }
+  .board-assignee { order: 4; margin-top: var(--s-3); }
+  .project-notes { order: 6; } .project-links { order: 7; } .project-danger { order: 8; }
 }
 @media (max-width: 899px) {
   .project-layout .panel { padding: var(--s-4); }

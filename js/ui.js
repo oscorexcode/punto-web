@@ -75,7 +75,8 @@ export function toast(message, { tone = "plain" } = {}) {
 }
 
 /// Pregunta de sí o no con un <dialog> nativo. Devuelve una promesa.
-export function confirmDialog({ title, message, confirm, cancel = "Cancelar", destructive = false }) {
+/// Responde `true` (confirmar), `false` (cancelar) o "alt" (la otra opción, si la hay).
+export function confirmDialog({ title, message, confirm, cancel = "Cancelar", destructive = false, alternative = null }) {
   return new Promise((resolve) => {
     const dialog = document.createElement("dialog");
     dialog.className = "confirm";
@@ -83,8 +84,9 @@ export function confirmDialog({ title, message, confirm, cancel = "Cancelar", de
       <form method="dialog">
         <h2>${esc(title)}</h2>
         ${message ? `<p>${esc(message)}</p>` : ""}
-        <div class="confirm-actions">
+        <div class="confirm-actions${alternative ? " is-stacked" : ""}">
           <button value="no" class="btn btn-quiet">${esc(cancel)}</button>
+          ${alternative ? `<button value="alt" class="btn btn-quiet">${esc(alternative)}</button>` : ""}
           <button value="yes" class="btn ${destructive ? "btn-danger" : "btn-solid"}">${esc(confirm)}</button>
         </div>
       </form>`;
@@ -100,7 +102,7 @@ export function confirmDialog({ title, message, confirm, cancel = "Cancelar", de
     // Responde al botón en el momento (el evento «close» puede llegar tarde).
     dialog.querySelector("form").addEventListener("submit", (e) => {
       e.preventDefault();
-      finish(e.submitter?.value === "yes");
+      finish(e.submitter?.value === "alt" ? "alt" : e.submitter?.value === "yes");
     });
     dialog.addEventListener("cancel", (e) => {
       e.preventDefault();

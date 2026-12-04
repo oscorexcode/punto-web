@@ -426,7 +426,9 @@ dialog[open] { animation: rise .28s var(--ease-out); }
 }
 .confirm h2 { font-size: 20px; font-weight: 700; line-height: 1.25; }
 .confirm p { margin-top: 8px; color: var(--ink-2); font-size: 15px; }
-.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+/* Con tres opciones, una debajo de otra: la principal arriba y Cancelar al final. */
+.confirm-actions.is-stacked { flex-direction: column-reverse; align-items: stretch; }
 .confirm .btn { min-height: 44px; padding: 0 18px; font-size: 13px; }
 
 .toast {

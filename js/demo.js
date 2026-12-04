@@ -106,6 +106,7 @@ function seed() {
     task("Probar menú", { project: team, day: 1, minute: 1110, assignee: [ME, "Tú"] }, SHARED),
     task("Cotizar flores", { project: team, active: true, assignee: ["_ana", "Ana"] }, SHARED),
     task("Música de la fiesta", { project: team, assignee: ["_ana", "Ana"] }, SHARED),
+    task("Elegir el pastel", { project: team, assignee: ["invitado:5512345678", "Diego"] }, SHARED),
     // La invitación del proyecto, como la guarda iCloud (no es un registro de Core Data).
     {
       recordType: "cloudkit.share", recordName: "cloudkit.zoneshare", zoneID: SHARED, shortGUID: "0DEMOshare1234",

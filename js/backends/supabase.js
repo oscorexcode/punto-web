@@ -164,6 +164,15 @@ export function supabaseBackend(client) {
       const { error } = await client.from("tasks").delete().eq("id", task.recordName);
       if (error) throw friendly(error);
     },
+    async removeProject(project, tasks, { keepTasks }) {
+      const linked = client.from("tasks");
+      const { error: tasksError } = keepTasks
+        ? await linked.update({ project_id: null }).eq("project_id", project.recordName)
+        : await linked.delete().eq("project_id", project.recordName);
+      if (tasksError) throw friendly(tasksError);
+      const { error } = await client.from("projects").delete().eq("id", project.recordName);
+      if (error) throw friendly(error);
+    },
     isConflict: (error) => error.code === "GONE",
     /// Avisa cuando algo cambia en otro dispositivo o pestaña.
     watch(onChange) {

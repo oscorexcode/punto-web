@@ -14,6 +14,8 @@ export const state = {
   projects: [],
   events: [],
   templates: [],
+  /// Personas de cada proyecto compartido (por `recordName`), cuando ya se trajeron.
+  members: {},
   loaded: false,
   syncing: false,
   lastSync: null,
@@ -259,7 +261,10 @@ export async function addTask(input) {
     day: input.day == null ? null : D.startOfDay(input.day), createdAt: now, completedAt: null,
     projectRef: project?.recordName ?? null, minuteOfDay: input.minuteOfDay ?? null, reminderOffset: null,
     repeatRaw: input.repeatRaw ?? "", priority: input.priority ?? 0, subtasks: input.subtasks ?? [],
-    assigneeID: input.assigneeID ?? (project?.isShared ? state.me : null), assigneeName: input.assigneeName ?? null,
+    // En un proyecto compartido va contigo, si no se eligió a nadie más.
+    ...("assigneeID" in input
+      ? { assigneeID: input.assigneeID ?? null, assigneeName: input.assigneeName ?? null }
+      : { assigneeID: project?.isShared ? state.me : null, assigneeName: project?.isShared ? state.userName || null : null }),
     recordType: "CD_TaskItem", recordName: "pendiente-" + newID(), scope: project?.scope ?? "private",
     zoneID: project?.zoneID, project, pending: true,
   };
@@ -317,4 +322,77 @@ export async function addProject({ name, tone = 0, dueDate = null }) {
     failed(error);
     return null;
   }
+}
+
+/// Elimina un proyecto. Sus tareas se borran con él, o se quedan sin proyecto.
+export async function deleteProject(project, { keepTasks = false } = {}) {
+  const index = state.projects.indexOf(project);
+  if (index < 0 || !state.backend.removeProject) return false;
+  const tasks = tasksOf(project);
+  const before = state.tasks;
+  state.projects.splice(index, 1);
+  if (keepTasks) tasks.forEach((t) => { t.projectRef = null; t.project = null; });
+  else state.tasks = state.tasks.filter((t) => !tasks.includes(t));
+  changed();
+  try {
+    await state.backend.removeProject(project, tasks, { keepTasks });
+    return true;
+  } catch (error) {
+    state.projects.splice(index, 0, project);
+    state.tasks = before;
+    tasks.forEach((t) => { t.projectRef = project.recordName; t.project = project; });
+    changed();
+    failed(error);
+    load();
+    return false;
+  }
+}
+
+// MARK: Personas de un proyecto compartido
+
+const fetching = new Map();
+
+/// Trae (una vez) quién está en el proyecto. Avisa con «change» cuando llegan.
+export function loadMembers(project, { force = false } = {}) {
+  const key = project?.recordName;
+  if (!key || !project.isShared) return Promise.resolve([]);
+  if (!state.backend.share) return Promise.resolve(state.members[key] ??= []);
+  if (!force && state.members[key]) return Promise.resolve(state.members[key]);
+  if (fetching.has(key)) return fetching.get(key);
+  const job = state.backend.share(project, state.me)
+    .then((share) => share?.members ?? [])
+    .catch((error) => { console.error(error); return []; })
+    .then((list) => {
+      state.members[key] = list;
+      fetching.delete(key);
+      changed();
+      return list;
+    });
+  fetching.set(key, job);
+  return job;
+}
+
+/// Las personas a las que se les puede asignar una tarea (las que ya están y las
+/// invitadas que aún no aceptan), con su nombre como lo verá la tarea.
+export function assignable(project) {
+  return (state.members[project?.recordName] ?? [])
+    .filter((m) => m.assignID)
+    .sort((a, b) => b.isMe - a.isMe || (a.status === "ACCEPTED" ? 0 : 1) - (b.status === "ACCEPTED" ? 0 : 1))
+    .map((m) => ({ ...m, name: memberName(m), label: m.isMe ? "Tú" : m.status === "ACCEPTED" ? memberName(m) : `${memberName(m)} · pendiente` }));
+}
+
+/// iCloud no da el nombre de quien aún no acepta: si alguna tarea ya lo tiene
+/// (la app lo toma de Contactos), se usa ese.
+function memberName(m) {
+  if (m.isMe) return state.userName || m.name;
+  if (m.name !== m.email && m.name !== m.phone) return m.name;
+  const known = state.tasks.find((t) => t.assigneeID === m.assignID && t.assigneeName)?.assigneeName;
+  return known || m.name;
+}
+
+/// Asigna la tarea a una persona del proyecto (o a nadie, con `null`).
+export function assignTask(task, assignID) {
+  if (!assignID) return updateTask(task, { assigneeID: null, assigneeName: null });
+  const member = assignable(task.project).find((m) => m.assignID === assignID);
+  return updateTask(task, { assigneeID: assignID, assigneeName: member?.name ?? task.assigneeName ?? null });
 }

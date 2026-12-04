@@ -206,8 +206,14 @@ function shareFrom(record, me) {
       const email = identity.lookupInfo?.emailAddress ?? null;
       const phone = identity.lookupInfo?.phoneNumber ?? null;
       const isMe = !!me && identity.userRecordName === me;
+      const accountID = identity.userRecordName ?? "";
+      const handle = normalizedHandle(phone ?? email);
       return {
         id: p.participantId ?? identity.userRecordName ?? email ?? phone ?? crypto.randomUUID(),
+        // Lo que se guarda en la tarea al asignársela, igual que en la app
+        // (`ProjectSharing.Member.id`): su cuenta o, si aún no acepta, «invitado:» y su teléfono o correo.
+        assignID: accountID || (handle ? PENDING + handle : null),
+        accountID, handle,
         name: [n.givenName, n.familyName].filter(Boolean).join(" ") || email || phone || "Alguien",
         email, phone, isMe,
         isOwner: p.type === "OWNER",
@@ -216,6 +222,17 @@ function shareFrom(record, me) {
     })
     .sort((a, b) => b.isOwner - a.isOwner || b.isMe - a.isMe);
   return { url, members };
+}
+
+/// Inicio de la marca de una tarea asignada a alguien que aún no acepta.
+export const PENDING = "invitado:";
+
+/// Como `ContactNames.normalized`: correo en minúsculas o los últimos 10 dígitos.
+export function normalizedHandle(handle) {
+  if (!handle) return null;
+  if (handle.includes("@")) return handle.toLowerCase();
+  const digits = handle.replace(/\D/g, "");
+  return digits ? digits.slice(-10) : null;
 }
 
 // MARK: Escribir
@@ -338,6 +355,14 @@ export function cloudkitBackend(container) {
       return projectFrom(await create(container, "CD_Project", fields));
     },
     removeTask: (task) => remove(container, task),
+    /// Borra el proyecto y sus tareas, o solo el proyecto y deja sus tareas sueltas.
+    async removeProject(project, tasks, { keepTasks }) {
+      if (keepTasks) {
+        for (const task of tasks) await update(container, task, taskFields({ projectRef: null }));
+      }
+      const doomed = [...(keepTasks ? [] : tasks), project].map((item) => ({ recordName: item.recordName }));
+      throwIfErrors(await database(container, project.scope).deleteRecords(doomed, { zoneID: project.zoneID }));
+    },
     removeTemplate: (template) => remove(container, template),
     share: (project, me) => fetchShare(container, project, me),
     isConflict: (error) => error.code === "CONFLICT",
