@@ -337,8 +337,8 @@ document.addEventListener("click", (e) => {
     case "open-task": return task && !task.pending && editor.open(id);
     case "focus": return task && focus.prepare(id);
     case "tomorrow": return task && S.updateTask(task, { day: D.addDays(D.startOfDay(), 1) }).then(() => toast(`«${task.title}» pasó a mañana.`));
-    case "add": return quick.open(parseRoute().tab === "proyectos" ? "project" : "task");
-    case "new-project": return quick.open("project");
+    case "add": return parseRoute().tab === "proyectos" ? quick.open("project", groupPreset()) : quick.open("task");
+    case "new-project": return quick.open("project", groupPreset());
     case "search": return search.open();
     case "settings": return settings.open();
     case "refresh": return S.load();
@@ -392,6 +392,41 @@ document.addEventListener("click", (e) => {
       S.setHidden(project, false);
       return toast(`«${project.name}» vuelve a verse en Proyectos.`);
     }
+    case "project-group-filter":
+      projects.chooseGroup(target.dataset.key);
+      return render();
+    case "group-new":
+      projects.view.editing = "new";
+      render();
+      return document.getElementById("group-name")?.focus();
+    case "group-rename-start":
+      projects.view.editing = "rename";
+      render();
+      return document.getElementById("group-name")?.select();
+    case "group-cancel":
+      projects.view.editing = null;
+      return render();
+    case "group-move": {
+      const group = S.groupByKey(projects.view.group);
+      if (group) S.moveGroup(group, Number(target.dataset.step));
+      return;
+    }
+    case "group-delete": {
+      const group = S.groupByKey(projects.view.group);
+      if (!group) return;
+      const count = S.state.projects.filter((p) => S.groupOf(p) === group).length;
+      return confirmDialog({
+        title: `¿Eliminar el grupo «${group.name}»?`,
+        message: count === 1 ? "Su proyecto queda sin grupo. No se borra ningún proyecto." : count ? `Sus ${count} proyectos quedan sin grupo. No se borra ningún proyecto.` : "Está vacío. No se borra ningún proyecto.",
+        confirm: "Eliminar grupo",
+        destructive: true,
+      }).then(async (yes) => {
+        if (!yes) return;
+        projects.chooseGroup("all");
+        await S.deleteGroup(group);
+        toast(`Eliminé el grupo «${group.name}».`);
+      });
+    }
     case "toggle-hidden":
       projects.view.showHidden = !projects.view.showHidden;
       return render();
@@ -427,7 +462,31 @@ document.addEventListener("change", (e) => {
   if (el.dataset.action === "project-due") S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
   if (el.dataset.action === "project-notes") saveNotes(project, el.value);
   if (el.dataset.action === "board-assignee") projects.newAssignee[project.recordName] = el.value;
+  if (el.dataset.action === "project-group") {
+    if (el.value === "__new__") {
+      projects.view.editing = "new-for:" + project.recordName;
+      render();
+      return document.getElementById("group-name")?.focus();
+    }
+    const group = S.groupByKey(el.value);
+    S.setGroup(project, group);
+    toast(group ? `«${project.name}» ahora está en ${group.name}.` : `«${project.name}» quedó sin grupo.`);
+  }
 });
+
+// Esc en el nombre de un grupo: deja de escribirlo.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !e.target.closest?.(".group-form")) return;
+  e.stopPropagation();
+  projects.view.editing = null;
+  render();
+}, true);
+
+/// Si estás viendo un grupo, el proyecto nuevo va en él.
+function groupPreset() {
+  const group = S.groupByKey(projects.view.group);
+  return group ? { groupKey: group.key } : {};
+}
 
 // Notas del proyecto: se guardan al dejar de escribir, como en la app.
 let notesTimer;
@@ -447,6 +506,30 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("submit", (e) => {
   const form = e.target;
+  if (form.dataset.action === "group-create" || form.dataset.action === "group-rename") {
+    e.preventDefault();
+    const name = form.elements.name.value.trim();
+    if (!name) return;
+    const forProject = form.dataset.id ? S.projectById(form.dataset.id) : null;
+    projects.view.editing = null;
+    if (form.dataset.action === "group-rename") {
+      const group = S.groupByKey(projects.view.group);
+      if (group) S.renameGroup(group, name);
+      return render();
+    }
+    S.createGroup(name).then((group) => {
+      if (!group) return;
+      if (forProject) {
+        S.setGroup(forProject, group);
+        toast(`Creé «${group.name}» y puse ahí «${forProject.name}».`);
+      } else {
+        projects.chooseGroup(group.key);
+        render();
+        toast(`Creé el grupo «${group.name}». Abre un proyecto y en Grupo elige «${group.name}».`);
+      }
+    });
+    return;
+  }
   if (form.dataset.action === "add-link") {
     e.preventDefault();
     const project = S.projectById(form.dataset.id);

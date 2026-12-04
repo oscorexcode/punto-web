@@ -14,6 +14,11 @@ export const state = {
   projects: [],
   events: [],
   templates: [],
+  /// Tus grupos de proyectos y dónde acomodaste cada uno (ver «Grupos y ocultos»).
+  groups: [],
+  placements: [],
+  /// `true` si iCloud aún no acepta grupos (falta actualizar la app): se guardan aquí.
+  organizerLocal: false,
   /// Personas de cada proyecto compartido (por `recordName`), cuando ya se trajeron.
   members: {},
   loaded: false,
@@ -37,6 +42,9 @@ export async function load() {
     state.projects = data.projects;
     state.events = data.events;
     state.templates = data.templates ?? [];
+    state.groups = data.groups ?? [];
+    state.placements = data.placements ?? [];
+    mergeLocal();
     link();
     state.loaded = true;
     state.lastSync = Date.now();
@@ -46,6 +54,7 @@ export async function load() {
     state.syncing = false;
     changed();
   }
+  if (state.loaded) uploadLocal();
 }
 
 /// Cambios hechos en otro dispositivo o pestaña: se trae todo otra vez, una
@@ -140,32 +149,215 @@ export function sortedProjects() {
 
 export const isActiveProject = (p) => tasksOf(p).length === 0 || progress(p) < 1;
 
-// MARK: Proyectos ocultos
+// MARK: Grupos y ocultos
 
-// Se guardan en este navegador: la app del iPhone no tiene «ocultar», así que
-// un proyecto oculto aquí se sigue viendo allá. Ocultar no borra nada.
-const HIDDEN_KEY = "punto.projects.hidden";
-let hidden = new Set(readHidden());
+// Son tuyos: viven en tu base privada de iCloud (CD_ProjectGroup y
+// CD_ProjectPlacement) y el iPhone los ve igual. Un proyecto compartido lo
+// acomodas a tu gusto sin cambiarle nada a los demás. Si iCloud todavía no
+// conoce esos tipos (falta la versión nueva de la app), se guardan en este
+// navegador y se suben solos en cuanto se pueda.
 
-function readHidden() {
-  try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]"); } catch { return []; }
+const LOCAL_KEY = "punto.organizer";
+const NO_GROUP = "";
+
+function readLocal() {
+  try {
+    const data = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "null");
+    return { groups: data?.groups ?? [], placements: data?.placements ?? [] };
+  } catch {
+    return { groups: [], placements: [] };
+  }
 }
 
-export const isHidden = (p) => hidden.has(p.recordName);
+function writeLocal() {
+  const groups = state.groups.filter((g) => !g.recordName).map(({ key, name, order, createdAt }) => ({ key, name, order, createdAt }));
+  const placements = state.placements.filter((p) => !p.recordName).map(({ projectKey, groupKey, isHidden, updatedAt }) => ({ projectKey, groupKey, isHidden, updatedAt }));
+  groups.length || placements.length
+    ? localStorage.setItem(LOCAL_KEY, JSON.stringify({ groups, placements }))
+    : localStorage.removeItem(LOCAL_KEY);
+}
+
+/// Lo guardado en este navegador se suma a lo de iCloud (gana lo más reciente).
+function mergeLocal() {
+  const local = readLocal();
+  // Un grupo hecho aquí con el mismo nombre que uno de iCloud es el mismo grupo.
+  const same = new Map();
+  const nameKey = (name) => name.trim().toLocaleLowerCase("es");
+  for (const g of local.groups) {
+    const twin = state.groups.find((c) => c.key === g.key || (c.recordName && nameKey(c.name) === nameKey(g.name)));
+    if (twin) same.set(g.key, twin.key);
+    else state.groups.push({ ...g });
+  }
+  for (const p of local.placements) if (same.has(p.groupKey)) p.groupKey = same.get(p.groupKey);
+  for (const p of local.placements) {
+    const cloud = state.placements.find((c) => c.projectKey === p.projectKey);
+    if (!cloud) state.placements.push({ ...p });
+    else if (p.updatedAt > cloud.updatedAt) Object.assign(cloud, { groupKey: p.groupKey, isHidden: p.isHidden, updatedAt: p.updatedAt, dirty: true });
+  }
+  // Una vieja versión de la web guardaba solo los ocultos.
+  try {
+    const legacy = JSON.parse(localStorage.getItem("punto.projects.hidden") ?? "[]");
+    for (const key of legacy) {
+      if (!state.placements.some((p) => p.projectKey === key)) state.placements.push({ projectKey: key, groupKey: NO_GROUP, isHidden: true, updatedAt: Date.now() });
+    }
+    localStorage.removeItem("punto.projects.hidden");
+  } catch {}
+  writeLocal();
+}
+
+const canSync = () => !!state.backend?.createPlacement;
+
+/// Sube lo que quedó en este navegador. Si iCloud aún no lo acepta, se queda aquí.
+let uploading = false;
+let lastTry = 0;
+async function uploadLocal() {
+  // Sin la versión nueva de la app, iCloud lo rechaza: se reintenta cada 10 minutos.
+  if (!canSync() || uploading || (state.organizerLocal && Date.now() - lastTry < 600000)) return;
+  const groups = state.groups.filter((g) => !g.recordName);
+  const placements = state.placements.filter((p) => !p.recordName || p.dirty);
+  if (!groups.length && !placements.length) return;
+  uploading = true;
+  lastTry = Date.now();
+  try {
+    for (const g of groups) Object.assign(g, await state.backend.createGroup(g));
+    for (const p of placements) {
+      if (p.recordName) {
+        await state.backend.updatePlacement(p, p);
+        delete p.dirty;
+      } else Object.assign(p, await state.backend.createPlacement(p));
+    }
+    state.organizerLocal = false;
+  } catch {
+    state.organizerLocal = true;
+  } finally {
+    uploading = false;
+    writeLocal();
+    changed();
+  }
+}
+
+export const groupsSorted = () => [...state.groups].sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+export const groupByKey = (key) => state.groups.find((g) => g.key === key) ?? null;
+
+function placementOf(project) {
+  let best = null;
+  for (const p of state.placements) {
+    if (p.projectKey === project.recordName && (!best || p.updatedAt > best.updatedAt)) best = p;
+  }
+  return best;
+}
+
+export const isHidden = (project) => !!placementOf(project)?.isHidden;
+/// El grupo del proyecto, o `null` (sin grupo, o su grupo ya no existe).
+export const groupOf = (project) => groupByKey(placementOf(project)?.groupKey ?? NO_GROUP);
 export const hiddenProjects = () => sortedProjects().filter(isHidden);
 
 /// Los proyectos que se ofrecen al elegir (sin los ocultos, salvo `keep`).
 export const pickableProjects = (keep = null) => sortedProjects().filter((p) => !isHidden(p) || p.recordName === keep);
 
-export function setHidden(project, value) {
-  hidden = new Set(readHidden());
-  value ? hidden.add(project.recordName) : hidden.delete(project.recordName);
-  // Solo se recuerdan los que existen.
-  const alive = new Set(state.projects.map((p) => p.recordName));
-  const list = [...hidden].filter((id) => alive.has(id));
-  list.length ? localStorage.setItem(HIDDEN_KEY, JSON.stringify(list)) : localStorage.removeItem(HIDDEN_KEY);
-  hidden = new Set(list);
+/// Guarda dónde va un proyecto. En iCloud si se puede; si no, en este navegador.
+async function place(project, patch) {
+  const now = Date.now();
+  let placement = placementOf(project);
+  const before = placement ? { groupKey: placement.groupKey, isHidden: placement.isHidden, updatedAt: placement.updatedAt } : null;
+  if (placement) Object.assign(placement, patch, { updatedAt: now });
+  else {
+    placement = { projectKey: project.recordName, groupKey: NO_GROUP, isHidden: false, ...patch, updatedAt: now };
+    state.placements.push(placement);
+  }
   changed();
+  if (!canSync() || state.organizerLocal) {
+    if (placement.recordName) placement.dirty = true;
+    return writeLocal();
+  }
+  try {
+    if (placement.recordName) await state.backend.updatePlacement(placement, { ...patch, updatedAt: now });
+    else Object.assign(placement, await state.backend.createPlacement(placement));
+  } catch (error) {
+    if (error.code === "CONFLICT") {
+      if (before) Object.assign(placement, before);
+      changed();
+      failed(error);
+      return load();
+    }
+    // iCloud aún no tiene el tipo (o no hay conexión): queda en este navegador.
+    state.organizerLocal = true;
+    if (placement.recordName) placement.dirty = true;
+    writeLocal();
+    changed();
+  }
+}
+
+export const setHidden = (project, value) => place(project, { isHidden: !!value });
+export const setGroup = (project, group) => place(project, { groupKey: group?.key ?? NO_GROUP });
+
+export async function createGroup(name) {
+  const clean = name.trim().slice(0, 40);
+  if (!clean) return null;
+  const group = { key: newID(), name: clean, order: Math.max(0, ...state.groups.map((g) => g.order + 1)), createdAt: Date.now() };
+  state.groups.push(group);
+  changed();
+  if (!canSync() || state.organizerLocal) {
+    writeLocal();
+    return group;
+  }
+  try {
+    Object.assign(group, await state.backend.createGroup(group));
+  } catch {
+    state.organizerLocal = true;
+    writeLocal();
+    changed();
+  }
+  return group;
+}
+
+export async function renameGroup(group, name) {
+  const clean = name.trim().slice(0, 40);
+  if (!clean || clean === group.name) return;
+  const before = group.name;
+  group.name = clean;
+  changed();
+  if (!group.recordName) return writeLocal();
+  try {
+    await state.backend.updateGroup(group, { name: clean });
+  } catch (error) {
+    group.name = before;
+    changed();
+    failed(error);
+  }
+}
+
+/// Mueve el grupo un lugar antes (-1) o después (+1).
+export async function moveGroup(group, step) {
+  const list = groupsSorted();
+  const from = list.indexOf(group), to = from + step;
+  if (from < 0 || to < 0 || to >= list.length) return;
+  [list[from], list[to]] = [list[to], list[from]];
+  const changes = list.map((g, i) => [g, i]).filter(([g, i]) => g.order !== i);
+  changes.forEach(([g, i]) => { g.order = i; });
+  changed();
+  writeLocal();
+  for (const [g, i] of changes) {
+    if (!g.recordName) continue;
+    try { await state.backend.updateGroup(g, { order: i }); } catch (error) { failed(error); return load(); }
+  }
+}
+
+/// Borra el grupo; sus proyectos quedan sin grupo (no se borra ningún proyecto).
+export async function deleteGroup(group) {
+  const index = state.groups.indexOf(group);
+  if (index < 0) return;
+  for (const project of state.projects) if (groupOf(project) === group) await setGroup(project, null);
+  state.groups.splice(index, 1);
+  changed();
+  if (!group.recordName) return writeLocal();
+  try {
+    await state.backend.removeGroup(group);
+  } catch (error) {
+    state.groups.splice(index, 0, group);
+    changed();
+    failed(error);
+  }
 }
 
 /// Una tarea solo puede ir en un proyecto de su misma zona de iCloud (lo tuyo o

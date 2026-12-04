@@ -7,36 +7,105 @@ import * as S from "../store.js";
 import { esc, icon, progressDots } from "../ui.js";
 import { addField, taskRow, tone } from "./parts.js";
 
-/// ¿Se ven los proyectos ocultos? (mientras la pestaña esté abierta)
-export const view = { showHidden: false };
+/// Lo que estás viendo en Proyectos: el grupo elegido («all», «none» o su key),
+/// si se ven los ocultos y si estás escribiendo el nombre de un grupo.
+export const view = {
+  group: localStorage.getItem("punto.projects.group") || "all",
+  showHidden: false,
+  editing: null, // "new" | "rename" | null
+};
+
+export function chooseGroup(key) {
+  view.group = key;
+  view.editing = null;
+  key === "all" ? localStorage.removeItem("punto.projects.group") : localStorage.setItem("punto.projects.group", key);
+}
 
 export function render() {
   const all = S.sortedProjects();
-  const projects = all.filter((p) => !S.isHidden(p));
+  const groups = S.groupsSorted();
+  if (view.group !== "all" && view.group !== "none" && !S.groupByKey(view.group)) chooseGroup("all");
+  const visible = all.filter((p) => !S.isHidden(p));
+  const current = view.group === "all" ? null : view.group === "none" ? "none" : S.groupByKey(view.group);
+  const inView = current ? visible.filter((p) => inGroup(p, current)) : visible;
   const hidden = S.hiddenProjects();
-  const active = projects.filter(S.isActiveProject).length;
+  const active = inView.filter(S.isActiveProject).length;
+  let cascade = 2;
+
+  // Con «Todos» y grupos, una sección por grupo (y al final los que no tienen).
+  const sections = !current && groups.length
+    ? [...groups.map((g) => [g, visible.filter((p) => S.groupOf(p) === g)]), ["none", visible.filter((p) => !S.groupOf(p))]].filter(([, list]) => list.length)
+    : [[current, inView]];
+
   return `
     <div class="projects">
       <header class="view-head" data-cascade="0">
         <div>
-          <p class="caption">Proyectos</p>
+          <p class="caption">${current && current !== "none" ? esc(current.name) : current === "none" ? "Sin grupo" : "Proyectos"}</p>
           <h1 class="display view-title">${all.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
         </div>
         <button class="icon-btn" data-action="new-project" aria-label="Nuevo proyecto" title="Nuevo proyecto">${icon("plus")}</button>
       </header>
-      ${projects.length ? `
+      ${all.length ? groupBar(groups, current) : ""}
+      ${current && current !== "none" ? groupTools(current, groups) : ""}
+      ${inView.length ? sections.map(([group, list]) => `
+      ${sections.length > 1 ? `<h2 class="caption group-head" data-cascade="${cascade++}">${group === "none" ? "Sin grupo" : esc(group.name)} <span class="count">${list.length}</span></h2>` : ""}
       <ol class="wallet" role="list">
-        ${projects.map((p, i) => `<li data-cascade="${i + 1}" style="--i:${i}">${card(p)}</li>`).join("")}
-      </ol>` : all.length ? `
-      <div class="empty-state" data-cascade="1">
-        <p>Todos tus proyectos están ocultos.</p>
+        ${list.map((p, i) => `<li data-cascade="${cascade++}" style="--i:${i}">${card(p)}</li>`).join("")}
+      </ol>`).join("") : all.length ? `
+      <div class="empty-state" data-cascade="2">
+        <p>${current ? `Este grupo está vacío. Para poner aquí un proyecto, ábrelo y en Grupo elige «${current === "none" ? "Sin grupo" : esc(current.name)}», o crea uno nuevo.` : "Todos tus proyectos están ocultos."}</p>
+        ${current ? `<button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>` : ""}
       </div>` : `
       <div class="empty-state" data-cascade="1">
         <p>Agrupa tus tareas en proyectos con fecha de entrega y mira su avance de un vistazo.</p>
         <button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>
       </div>`}
-      ${hidden.length ? hiddenSection(hidden, projects.length + 1) : ""}
+      ${hidden.length ? hiddenSection(hidden, cascade) : ""}
+      ${S.state.organizerLocal ? `<p class="organizer-note">Tus grupos se guardan en este navegador hasta que actualices Punto. en el iPhone; después se sincronizan solos.</p>` : ""}
     </div>`;
+}
+
+const inGroup = (project, group) => (group === "none" ? !S.groupOf(project) : S.groupOf(project) === group);
+
+/// Todos · Casa · Trabajo · Sin grupo · + Grupo
+function groupBar(groups, current) {
+  const chip = (key, label, on) => `<button class="chip${on ? " is-on" : ""}" role="radio" aria-checked="${on}" data-action="project-group-filter" data-key="${esc(key)}">${label}</button>`;
+  const anyLoose = groups.length && S.sortedProjects().some((p) => !S.isHidden(p) && !S.groupOf(p));
+  return `
+      <div class="group-bar" data-cascade="1">
+        ${groups.length ? `<div class="chips" role="radiogroup" aria-label="Grupo">
+          ${chip("all", "Todos", !current)}
+          ${groups.map((g) => chip(g.key, esc(g.name), current === g)).join("")}
+          ${anyLoose ? chip("none", "Sin grupo", current === "none") : ""}
+        </div>` : ""}
+        ${view.editing === "new" ? groupForm("group-create", "", "Nombre del grupo. Ej.: Casa") : `
+        <button class="chip chip-add" data-action="group-new">${icon("plus", 14)}${groups.length ? "Grupo" : "Nuevo grupo"}</button>`}
+      </div>
+      ${!groups.length && view.editing !== "new" ? "" : ""}`;
+}
+
+function groupTools(group, groups) {
+  const index = groups.indexOf(group);
+  if (view.editing === "rename") return `<div class="group-tools" data-cascade="1">${groupForm("group-rename", group.name, "Nombre del grupo")}</div>`;
+  return `
+      <div class="group-tools" data-cascade="1">
+        <button class="text-btn" data-action="group-rename-start">Renombrar</button>
+        ${groups.length > 1 ? `
+        <button class="text-btn" data-action="group-move" data-step="-1" ${index === 0 ? "disabled" : ""} aria-label="Mover el grupo antes">${icon("left", 16)}Antes</button>
+        <button class="text-btn" data-action="group-move" data-step="1" ${index === groups.length - 1 ? "disabled" : ""} aria-label="Mover el grupo después">Después${icon("right", 16)}</button>` : ""}
+        <button class="text-btn danger" data-action="group-delete">Eliminar grupo</button>
+      </div>`;
+}
+
+function groupForm(action, value, placeholder) {
+  return `
+        <form class="group-form" data-action="${action}" autocomplete="off">
+          <label class="sr-only" for="group-name">Nombre del grupo</label>
+          <input id="group-name" name="name" maxlength="40" placeholder="${esc(placeholder)}" value="${esc(value)}" required>
+          <button class="btn btn-solid btn-small">${action === "group-create" ? "Crear" : "Guardar"}</button>
+          <button type="button" class="text-btn" data-action="group-cancel">Cancelar</button>
+        </form>`;
 }
 
 function hiddenSection(hidden, cascade) {
@@ -54,7 +123,7 @@ function hiddenSection(hidden, cascade) {
             <a href="#/proyectos/${encodeURIComponent(p.recordName)}">
               <i class="tone-dot tone-${tone(p.tone)}" aria-hidden="true"></i>
               <span class="one-line">${esc(p.name)}</span>
-              <small>${Math.round(S.progress(p) * 100)}%</small>
+              <small>${S.groupOf(p) ? `${esc(S.groupOf(p).name)} · ` : ""}${Math.round(S.progress(p) * 100)}%</small>
             </a>
             <button class="btn btn-quiet btn-small" data-action="project-unhide" data-id="${esc(p.recordName)}">Volver a mostrar</button>
           </li>`).join("")}
@@ -121,10 +190,12 @@ export function renderDetail(id) {
             <div class="project-hero-foot">
               <span class="project-due">${project.isShared ? icon("people", 15) : ""}${project.dueDate != null ? D.due(project.dueDate) : "Sin fecha de entrega"}</span>
               <button class="hero-btn" data-action="project-people" data-id="${pid}">${icon(project.isShared ? "people" : "invite", 16)}${project.isShared ? "Personas" : "Invitar"}</button>
+              ${groupPicker(project)}
               <div class="tones" role="radiogroup" aria-label="Tono de la tarjeta">
                 ${[0, 1, 2, 3].map((t) => `<button class="tone-swatch tone-${t}" role="radio" aria-checked="${tone(project.tone) === t}" aria-label="${TONES[t]}" title="${TONES[t]}" data-action="project-tone" data-tone="${t}" data-id="${pid}"></button>`).join("")}
               </div>
             </div>
+            ${view.editing === "new-for:" + project.recordName ? `<div class="hero-group-form">${groupForm("group-create", "", "Nombre del grupo. Ej.: Trabajo").replace('data-action="group-create"', `data-action="group-create" data-id="${pid}"`)}</div>` : ""}
           </header>
 
           ${project.isShared ? boardAssignee(project) : ""}
@@ -183,6 +254,20 @@ export function renderDetail(id) {
 }
 
 const TONES = ["Negro", "Gris oscuro", "Gris", "Hueso"];
+
+/// «Grupo»: en cuál de tus grupos va (es tuyo: no cambia nada para los demás).
+function groupPicker(project) {
+  const current = S.groupOf(project);
+  return `
+              <label class="hero-btn hero-select" title="Grupo">
+                ${icon("projects", 16)}<span class="sr-only">Grupo</span>
+                <select data-action="project-group" data-id="${esc(project.recordName)}">
+                  <option value="" ${current ? "" : "selected"}>Sin grupo</option>
+                  ${S.groupsSorted().map((g) => `<option value="${esc(g.key)}" ${current === g ? "selected" : ""}>${esc(g.name)}</option>`).join("")}
+                  <option value="__new__">Nuevo grupo…</option>
+                </select>
+              </label>`;
+}
 
 /// Para quién son las tareas que se añaden en el tablero (tú, si no cambias nada).
 export const newAssignee = {};

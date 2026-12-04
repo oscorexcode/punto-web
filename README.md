@@ -25,9 +25,13 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
   cambian la fecha de entrega y el tono. En uno compartido eliges para quién
   son las tareas nuevas. El dueño puede eliminarlo (con sus tareas o
   dejándolas sueltas); quien es invitado sale desde el iPhone.
-  **Ocultar proyecto** lo quita de la lista, de Hoy y de los selectores (sus
-  tareas siguen en tu día); al final de Proyectos, «Mostrar ocultos» los trae
-  de vuelta. Se recuerda en este navegador (la app del iPhone no tiene ocultar).
+  **Grupos** (Casa, Trabajo…): se crean y filtran arriba de Proyectos, y en
+  cada proyecto eliges el suyo. **Ocultar proyecto** lo quita de la lista, de
+  Hoy y de los selectores (sus tareas siguen en tu día); al final de Proyectos,
+  «Mostrar ocultos» los trae de vuelta. Grupos y ocultos son tuyos: viven en tu
+  iCloud privado (`CD_ProjectGroup`, `CD_ProjectPlacement`), así un proyecto
+  compartido no cambia para los demás. Mientras iCloud de producción no tenga
+  esos tipos, se guardan en el navegador y se suben solos después.
 - **Hoja de tarea**: título, día, hora, repetición, prioridad, estado, proyecto,
   a quién se le asignó (en proyectos compartidos), subtareas y notas. Todo se guarda al cambiarlo, como en la app.
 - **Añadir (+ o N)**: una tarea, un evento, una sesión o un proyecto. El

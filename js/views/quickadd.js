@@ -102,6 +102,15 @@ function render() {
           ${[0, 1, 2, 3].map((t) => `<button type="button" class="tone-swatch tone-${t}" role="radio" aria-checked="${draft.tone === t}" aria-label="Tono ${t + 1}" data-action="tone" data-tone="${t}"></button>`).join("")}
         </div>
       </div>
+      ${S.groupsSorted().length ? `
+      <div class="quick-row">
+        <label class="inline-field"><span>Grupo</span>
+          <select name="group">
+            <option value="">Sin grupo</option>
+            ${S.groupsSorted().map((g) => `<option value="${esc(g.key)}" ${(draft.group ?? draft.groupKey) === g.key ? "selected" : ""}>${esc(g.name)}</option>`).join("")}
+          </select>
+        </label>
+      </div>` : ""}
       <button class="btn btn-solid wide" value="add">Crear proyecto</button>`}
     </form>`;
 }
@@ -370,7 +379,9 @@ async function onSubmit(e) {
     if (task) toast(day == null ? "Tarea añadida, sin fecha." : `Tarea añadida para ${D.isSameDay(day, Date.now()) ? "hoy" : D.shortDay(day)}.`);
   } else {
     dialog.close();
+    const group = form.elements.group ? S.groupByKey(form.elements.group.value) : null;
     const project = await S.addProject({ name: title, tone: draft.tone, dueDate: D.fromInputDate(form.elements.due.value) });
+    if (project && group) S.setGroup(project, group);
     if (project) location.hash = `#/proyectos/${encodeURIComponent(project.recordName)}`;
   }
 }

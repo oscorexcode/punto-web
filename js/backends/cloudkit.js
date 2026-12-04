@@ -80,14 +80,19 @@ function toModels(records) {
   const tasks = [];
   const events = [];
   const templates = [];
+  const groups = [];
+  const placements = [];
   for (const r of records) {
     if (r.recordType === "CD_Project") projects.push(projectFrom(r));
     else if (r.recordType === "CD_TaskItem") tasks.push(taskFrom(r));
     else if (r.recordType === "CD_CalendarEvent") events.push(eventFrom(r));
     else if (r.recordType === "CD_ProjectTemplate") templates.push(templateFrom(r));
+    // Los grupos y lo oculto son tuyos: solo cuentan los de tu base privada.
+    else if (r.recordType === "CD_ProjectGroup" && r.scope === "private") groups.push(groupFrom(r));
+    else if (r.recordType === "CD_ProjectPlacement" && r.scope === "private") placements.push(placementFrom(r));
   }
   templates.sort((a, b) => a.createdAt - b.createdAt);
-  return { projects, tasks, events: dedupeEvents(events), templates };
+  return { projects, tasks, events: dedupeEvents(events), templates, groups, placements };
 }
 
 export function projectFrom(r) {
@@ -164,6 +169,29 @@ function templateFrom(r) {
     name: field(r, "name") ?? "",
     createdAt: field(r, "createdAt") ?? 0,
     content: json(field(r, "contentRaw"), {}),
+  };
+}
+
+/// Un grupo de proyectos tuyo («Casa», «Trabajo»…). `key` es su id estable.
+function groupFrom(r) {
+  return {
+    ...base(r),
+    key: field(r, "key") || r.recordName,
+    name: field(r, "name") ?? "",
+    order: field(r, "order") ?? 0,
+    createdAt: field(r, "createdAt") ?? 0,
+  };
+}
+
+/// Dónde acomodaste un proyecto: su grupo y si lo ocultaste. `projectKey` es el
+/// recordName del proyecto (el mismo en la app y aquí).
+function placementFrom(r) {
+  return {
+    ...base(r),
+    projectKey: field(r, "projectKey") ?? "",
+    groupKey: field(r, "groupKey") ?? "",
+    isHidden: !!field(r, "isHidden"),
+    updatedAt: field(r, "updatedAt") ?? 0,
   };
 }
 
@@ -393,6 +421,27 @@ export function cloudkitBackend(container) {
       throwIfErrors(await database(container, project.scope).deleteRecords(doomed, { zoneID: project.zoneID }));
     },
     removeTemplate: (template) => remove(container, template),
+    // Grupos y proyectos ocultos (siempre en tu base privada).
+    async createGroup({ key, name, order, createdAt }) {
+      return groupFrom(await create(container, "CD_ProjectGroup", {
+        CD_key: text(key), CD_name: text(name), CD_order: int(order), CD_createdAt: time(createdAt),
+      }));
+    },
+    updateGroup: (group, patch) => update(container, group, {
+      ...("name" in patch ? { CD_name: text(patch.name) } : {}),
+      ...("order" in patch ? { CD_order: int(patch.order) } : {}),
+    }),
+    removeGroup: (group) => remove(container, group),
+    async createPlacement({ projectKey, groupKey, isHidden, updatedAt }) {
+      return placementFrom(await create(container, "CD_ProjectPlacement", {
+        CD_projectKey: text(projectKey), CD_groupKey: text(groupKey), CD_isHidden: int(isHidden ? 1 : 0), CD_updatedAt: time(updatedAt),
+      }));
+    },
+    updatePlacement: (placement, patch) => update(container, placement, {
+      ...("groupKey" in patch ? { CD_groupKey: text(patch.groupKey) } : {}),
+      ...("isHidden" in patch ? { CD_isHidden: int(patch.isHidden ? 1 : 0) } : {}),
+      CD_updatedAt: time(patch.updatedAt ?? Date.now()),
+    }),
     share: (project, me) => fetchShare(container, project, me),
     isConflict: (error) => error.code === "CONFLICT",
   };

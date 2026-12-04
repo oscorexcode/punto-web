@@ -66,6 +66,14 @@ function template(name, content) {
   return record("ProjectTemplate", { CD_name: s(name), CD_createdAt: t(day(-10) + serial * 1000), CD_contentRaw: s(JSON.stringify(content)) });
 }
 
+function group(key, name, order) {
+  return record("ProjectGroup", { CD_key: s(key), CD_name: s(name), CD_order: i(order), CD_createdAt: t(day(-12) + order) });
+}
+
+function placement(projectRecord, groupKey, hidden = false) {
+  return record("ProjectPlacement", { CD_projectKey: s(projectRecord.recordName), CD_groupKey: s(groupKey), CD_isHidden: i(hidden ? 1 : 0), CD_updatedAt: t(day(-1)) });
+}
+
 function seed() {
   const web = project("Lanzamiento web", 0, 9, {
     notes: "Portada, precios y blog listos antes de la campaña de enero.",
@@ -75,6 +83,8 @@ function seed() {
   const casa = project("Mudanza", 3, null);
   const mine = [
     web, curso, casa,
+    group("G-TRABAJO", "Trabajo", 0), group("G-CASA", "Casa", 1),
+    placement(web, "G-TRABAJO"), placement(curso, "G-TRABAJO"), placement(casa, "G-CASA"),
     task("Revisar textos de la portada", { project: web, day: 0, minute: 570, priority: 2, subtasks: [["Encabezado", true], ["Precios", false], ["Preguntas", false]] }),
     task("Llamar al proveedor de hosting", { day: 0, minute: 780 }),
     task("Pagar el dominio", { day: 0, priority: 3 }),
@@ -121,8 +131,10 @@ function seed() {
 }
 
 class DemoDatabase {
-  constructor(records) {
+  constructor(records, rejectTypes = []) {
     this.records = new Map(records.map((r) => [r.recordName, r]));
+    // ?demo&sin-grupos: como iCloud de producción antes de publicar los tipos nuevos.
+    this.rejectTypes = new Set(rejectTypes);
   }
 
   async fetchAllRecordZones() {
@@ -140,6 +152,9 @@ class DemoDatabase {
     await wait(220);
     const saved = [];
     for (const r of records) {
+      if (this.rejectTypes.has(r.recordType)) {
+        return { hasErrors: true, errors: [{ serverErrorCode: "BAD_REQUEST", reason: `Cannot create new type ${r.recordType} in production schema` }] };
+      }
       const old = this.records.get(r.recordName);
       if (old && old.recordChangeTag !== r.recordChangeTag) {
         return { hasErrors: true, errors: [{ ckErrorCode: "CONFLICT", reason: "El registro cambió en otro lado" }] };
@@ -171,8 +186,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function demoContainer() {
   const { mine, shared } = seed();
+  const withoutGroups = new URLSearchParams(location.search).has("sin-grupos");
+  const reject = withoutGroups ? ["CD_ProjectGroup", "CD_ProjectPlacement"] : [];
   return {
-    privateCloudDatabase: new DemoDatabase(mine),
+    privateCloudDatabase: new DemoDatabase(withoutGroups ? mine.filter((r) => !reject.includes(r.recordType)) : mine, reject),
     sharedCloudDatabase: new DemoDatabase(shared),
     userIdentity: { userRecordName: ME, nameComponents: { givenName: "Alex", familyName: "Demo" } },
   };

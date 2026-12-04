@@ -385,7 +385,7 @@ button.day-dot:hover { transform: scale(1.06); }
 
 
 #view > .projects { max-width: 560px; }
-.wallet { display: grid; padding-top: 8px; }
+.wallet { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 8px; }
 .wallet > li + li { margin-top: -118px; }
 .wallet > li { position: relative; transition: transform .25s var(--ease-out); }
 .wallet > li:not(:last-child):hover, .wallet > li:not(:last-child):focus-within { transform: translateY(-8px); }
@@ -459,6 +459,16 @@ button.day-dot:hover { transform: scale(1.06); }
   transition: background-color .15s;
 }
 .hero-btn:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+/* «Grupo» en el proyecto: el select se ve como los otros botones del encabezado. */
+.hero-select { position: relative; padding-right: 12px; cursor: pointer; }
+.hero-select select {
+  appearance: none; background: none; border: 0; color: inherit; font: inherit;
+  padding-right: 16px; cursor: pointer; max-width: 16ch; text-overflow: ellipsis;
+}
+.hero-select::after { content: "▾"; position: absolute; right: 12px; font-size: 11px; opacity: .7; pointer-events: none; }
+.hero-select select option { color: var(--ink); background: var(--surface); }
+.hero-select:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.hero-group-form { margin-top: var(--s-4); }
 .project-hero .tone-swatch { border-color: color-mix(in srgb, currentColor 40%, transparent); }
 .project-hero .tone-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--tone), 0 0 0 4px currentColor; }
 .project-hero :focus-visible { outline-color: currentColor; }
@@ -520,6 +530,27 @@ button.day-dot:hover { transform: scale(1.06); }
 
 .project-danger { display: grid; justify-items: start; gap: var(--s-2); padding-inline: 4px; }
 .project-danger .links-hint { margin: 0; }
+
+/* Grupos de proyectos: filtros arriba, títulos de sección y herramientas del grupo. */
+.group-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: calc(-1 * var(--s-2)) 0 var(--s-5); }
+.group-bar .chips { flex-wrap: wrap; }
+.chip-add { display: inline-flex; align-items: center; gap: 6px; border-style: dashed; color: var(--ink-2); }
+.chip-add:hover { color: var(--ink); border-color: var(--ink-2); }
+.group-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.group-form input {
+  min-height: 36px; min-width: min(240px, 100%); padding: 0 14px;
+  border-radius: var(--radius-pill); border: 1px solid var(--ink-2);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 14px;
+}
+.group-form input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.group-tools { display: flex; flex-wrap: wrap; gap: 4px; margin: calc(-1 * var(--s-3)) 0 var(--s-4) -10px; }
+.group-tools .text-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.group-tools .text-btn:hover { color: var(--ink); }
+.group-tools .text-btn:disabled { opacity: .35; pointer-events: none; }
+.group-tools .danger { color: var(--danger); }
+.group-head { margin: var(--s-5) 0 var(--s-3); }
+.group-head:first-of-type { margin-top: 0; }
+.organizer-note { margin-top: var(--s-4); font-size: 13px; color: var(--ink-2); max-width: 60ch; }
 
 /* Proyectos ocultos: una línea al final de la lista; al abrirla, una fila por proyecto. */
 .hidden-projects { margin-top: var(--s-5, 32px); border-top: 1px solid var(--line); padding-top: var(--s-3, 12px); }
