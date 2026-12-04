@@ -157,7 +157,7 @@ function render() {
               ? "Para crear sesiones con Meet desde aquí falta activar Google en la web. Las que crees en el iPhone llegan aquí con su enlace."
               : google.isLinked()
                 ? `Conectada: ${esc(google.email() ?? "tu cuenta de Google")}. Las sesiones con Meet se crean en su Google Calendar.`
-                : "Para crear sesiones con Meet desde aquí. Te pide entrar con Google una vez; queda conectada hasta que la desconectes o cierres sesión."}</small></span>
+                : "Para crear sesiones con Meet desde aquí."}</small></span>
             ${!google.isConfigured() ? "" : google.isLinked()
               ? `<button class="btn btn-quiet btn-small" data-action="google-disconnect">Desconectar</button>`
               : `<button class="btn btn-solid btn-small" data-action="google-connect">Conectar</button>`}
