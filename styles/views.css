@@ -771,26 +771,68 @@ dialog.search { margin: 12vh auto auto; }
   animation: rise .35s var(--ease-out);
 }
 body.is-focusing { overflow: hidden; }
+/* Todo al centro: arriba las rondas, la tarea, el reloj como protagonista,
+   un punto por minuto y los botones. */
 .focus-inner {
-  display: grid; grid-template-rows: auto auto 1fr auto; gap: 24px;
-  width: min(560px, 100%); min-height: 100dvh;
-  padding: 24px var(--gutter) 32px;
+  display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 20px;
+  width: min(880px, 100%); min-height: 100dvh;
+  padding: 16px var(--gutter) 24px;
+  text-align: center;
 }
-.focus-top { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; }
-.focus-task h2 { font: 900 clamp(32px, 5vw, 44px)/1 var(--display); font-stretch: condensed; text-transform: uppercase; overflow-wrap: anywhere; }
-.focus-task p { margin-top: 6px; color: var(--ink-2); }
-.focus-center { display: grid; align-content: center; gap: 16px; }
+.focus-top { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; text-align: left; }
+.focus-rounds { display: flex; align-items: center; gap: 12px; }
+.focus-round-dots { display: flex; gap: 6px; }
+.focus-round-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--dot-off); }
+.focus-round-dots i.on { background: var(--ink); }
+
+.focus-task { display: grid; justify-items: center; gap: 8px; margin-top: 8px; }
+.focus-task h2 {
+  max-width: 24ch;
+  font: 900 clamp(24px, 3.4vw, 36px)/1.05 var(--display); font-stretch: condensed;
+  text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.focus-center { display: grid; align-content: center; justify-items: center; gap: 18px; }
 .focus-clock {
-  font: 800 clamp(96px, 18vw, 150px)/.9 var(--display);
-  letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+  font: 800 clamp(96px, min(22vw, 30vh), 280px)/.85 var(--display);
+  letter-spacing: -.045em; font-variant-numeric: tabular-nums;
+  margin-right: -.045em;
 }
-.focus-clock.is-paused { color: var(--ink-3); }
-.focus-note { font-size: 14px; color: var(--ink-2); max-width: 40ch; }
-.rounds p { font-size: 14px; margin-bottom: 10px; }
-.rounds div { display: flex; gap: 6px; }
-.rounds i { width: 14px; height: 14px; border-radius: 50%; background: var(--dot-off); }
-.rounds i.on { background: var(--ink); }
-.focus-controls { display: grid; gap: 10px; }
+.focus-clock.is-paused { color: var(--ink-3); animation: focus-blink 2s steps(1) infinite; }
+@keyframes focus-blink { 50% { opacity: .45; } }
+.is-over .focus-clock { color: var(--ink-3); }
+.is-over .focus-status { color: var(--ink); font-size: 16px; font-weight: 700; }
+.focus-minutes { margin-top: 6px; }
+.focus-note { font-size: 14px; color: var(--ink-2); max-width: 44ch; }
+
+/* Un punto por minuto: hasta 25 por fila. El minuto en curso, a medias. */
+.focus-minutes { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.focus-minute-dots {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(var(--per-row), 12px);
+  justify-content: center;
+}
+.focus-minute-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--dot-off); transition: background-color .4s; }
+.focus-minute-dots i.on { background: var(--ink); }
+.focus-minute-dots i.now { background: color-mix(in srgb, var(--ink) 40%, var(--dot-off)); }
+.focus-minutes p { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.focus-controls {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 12px;
+}
+.focus-controls .btn { min-width: 200px; }
+.focus-done { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 16px; }
+.focus-keys { font-size: 12px; color: var(--ink-3); }
+.focus-keys kbd { margin-right: 2px; }
+@media (hover: none), (max-width: 599px) { .focus-keys { display: none; } }
+@media (max-width: 599px) {
+  .focus-controls { display: grid; justify-content: stretch; }
+  .focus-controls .btn { min-width: 0; }
+  .focus-minute-dots { grid-template-columns: repeat(var(--per-row-small), 10px); gap: 7px; }
+  .focus-minute-dots i { width: 10px; height: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .focus-clock.is-paused { animation: none; } }
 
 /* MARK: Pantallas chicas */
 
