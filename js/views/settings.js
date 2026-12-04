@@ -155,10 +155,10 @@ function render() {
             <span class="set-icon" aria-hidden="true">${icon("video", 20)}</span>
             <span class="set-text grow"><strong>Google Meet</strong><small>${!google.isConfigured()
               ? "Para crear sesiones con Meet desde aquí falta activar Google en la web. Las que crees en el iPhone llegan aquí con su enlace."
-              : google.isConnected()
+              : google.isLinked()
                 ? `Conectada: ${esc(google.email() ?? "tu cuenta de Google")}. Las sesiones con Meet se crean en su Google Calendar.`
-                : "Para crear sesiones con Meet desde aquí. Te pide entrar con Google y el permiso dura mientras la pestaña esté abierta."}</small></span>
-            ${!google.isConfigured() ? "" : google.isConnected()
+                : "Para crear sesiones con Meet desde aquí. Te pide entrar con Google una vez; queda conectada hasta que la desconectes o cierres sesión."}</small></span>
+            ${!google.isConfigured() ? "" : google.isLinked()
               ? `<button class="btn btn-quiet btn-small" data-action="google-disconnect">Desconectar</button>`
               : `<button class="btn btn-solid btn-small" data-action="google-connect">Conectar</button>`}
           </div>

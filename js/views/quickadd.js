@@ -196,7 +196,7 @@ function sessionForm() {
 
 function videoDetails() {
   if (draft.video === "meet") {
-    return google.isConnected()
+    return google.isLinked()
       ? `<p class="quick-note">Se crea con su enlace de Meet en el Google Calendar de <strong>${esc(google.email() ?? "tu cuenta")}</strong>. <button type="button" class="text-btn" data-action="google-connect">Cambiar cuenta</button></p>`
       : `<p class="quick-note">Se crea en tu Google Calendar con su enlace de Meet. Al programar te pido entrar con Google. <button type="button" class="text-btn" data-action="google-connect">Conectar ahora</button></p>`;
   }
@@ -319,7 +319,8 @@ function onClick(e) {
       draft.guests = draft.guests.filter((_, i) => i !== Number(target.dataset.index));
       return keepAndRender();
     case "google-connect":
-      return google.connect().then(() => keepAndRender(), (error) => toast(error.message, { tone: "error" }));
+      keep();
+      return google.connect({ choose: google.isLinked() }).then(() => keepAndRender(), (error) => toast(error.message, { tone: "error" }));
     default: return;
   }
   render();
