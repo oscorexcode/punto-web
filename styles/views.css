@@ -431,6 +431,11 @@ button.day-dot:hover { transform: scale(1.06); }
 
 .project-layout { display: grid; gap: var(--s-5) var(--col-gap); align-items: start; }
 .project-main { display: grid; gap: var(--s-5); min-width: 0; container-type: inline-size; }
+/* El menú de grupo abre hacia abajo, sobre el tablero, las fechas y el avance.
+   Esos bloques entran con animación (y `container-type` encierra esta columna),
+   así que sin esto se dibujan encima del menú y se comen los clics. */
+.project-main { position: relative; z-index: 2; }
+.project-hero:has(.group-menu:not([hidden])) { position: relative; z-index: 5; }
 .project-side { display: grid; gap: var(--s-4); min-width: 0; }
 /* Ancha: el tablero a la izquierda y, al lado, fechas, avance, notas y enlaces. */
 @media (min-width: 1100px) {
