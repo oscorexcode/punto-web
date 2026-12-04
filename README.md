@@ -61,6 +61,7 @@ js/backends/cloudkit.js   iCloud: leer zonas, guardar y borrar registros CD_*
 js/backends/supabase.js   Supabase: cuentas de Google/Apple y las tablas
 js/backends/supabase-demo.js   un Supabase de mentira para ?demo&backend=supabase
 js/store.js         estado y reglas (las mismas que DayItems en la app)
+js/google.js        entrar con Google y crear sesiones con Meet
 js/prefs.js         ajustes de este navegador y el tema claro u oscuro
 js/notify.js        avisos de tareas y juntas mientras la página está abierta
 js/dates.js         fechas en español de México, semana ISO que empieza en lunes
