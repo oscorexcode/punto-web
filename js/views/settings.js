@@ -7,6 +7,7 @@ import * as google from "../google.js";
 import * as notify from "../notify.js";
 import * as prefs from "../prefs.js";
 import * as S from "../store.js";
+import * as whatsNew from "./whatsnew.js";
 import { brand, confirmDialog, esc, icon, toast } from "../ui.js";
 
 let dialog = null;
@@ -173,6 +174,10 @@ function render() {
             <span class="set-text"><strong>Instalar Punto.</strong><small>Ábrela como app, con su ícono, aunque no haya internet.</small></span>
             <button class="btn btn-solid btn-small" data-action="install">Instalar</button>
           </div>` : ""}
+          <div class="set-row">
+            <span class="set-text"><strong>Novedades</strong><small>Lo nuevo de la versión ${whatsNew.latest()}.</small></span>
+            <button class="btn btn-quiet btn-small" data-action="whats-new">Ver las novedades</button>
+          </div>
           <div class="set-row set-keys">
             <span class="set-text"><strong>Atajos de teclado</strong>
               <dl class="keys">
@@ -225,6 +230,9 @@ async function onClick(e) {
   if (!target) return;
   switch (target.dataset.action) {
     case "close": return dialog.close();
+    case "whats-new":
+      dialog.close();
+      return whatsNew.show();
     case "theme":
       prefs.set("theme", target.dataset.value);
       return refresh();

@@ -19,6 +19,7 @@ import * as search from "./views/search.js";
 import * as settings from "./views/settings.js";
 import * as today from "./views/today.js";
 import * as week from "./views/week.js";
+import * as whatsNew from "./views/whatsnew.js";
 
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");
@@ -125,7 +126,19 @@ function signedIn({ id, name, label }) {
   $(".account-name").textContent = S.state.userName || "Tu cuenta";
   $(".account-env").textContent = label;
   route();
-  S.load().then(() => focus.resume());
+  S.load().then(() => {
+    focus.resume();
+    showWhatsNew();
+  });
+}
+
+/// Novedades de la versión, una vez, ya con tus datos cargados y sin tapar nada
+/// abierto (si algo lo está, sale la próxima vez). En la demo, solo con ?novedades.
+function showWhatsNew() {
+  if (!S.state.loaded || document.body.dataset.state !== "app") return;
+  if (demo && !params.has("novedades")) return;
+  if (document.querySelector("dialog[open]") || document.body.classList.contains("is-focusing")) return;
+  whatsNew.maybeShow({ isNew: !S.state.projects.length && !S.state.tasks.length });
 }
 
 function loadScript(src) {
