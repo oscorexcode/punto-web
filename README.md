@@ -27,7 +27,8 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
   dejándolas sueltas); quien es invitado sale desde el iPhone.
 - **Hoja de tarea**: título, día, hora, repetición, prioridad, estado, proyecto,
   a quién se le asignó (en proyectos compartidos), subtareas y notas. Todo se guarda al cambiarlo, como en la app.
-- **Añadir (+ o N)**: una tarea, una sesión o un proyecto. La **sesión** lleva
+- **Añadir (+ o N)**: una tarea, un evento, una sesión o un proyecto. El
+  **evento** y la **sesión** usan la misma hoja (el evento empieza sin video):
   día, hora, duración, aviso, invitados (correo o teléfono) y video:
   - **Meet**: se crea en tu Google Calendar con su enlace y Google invita por
     correo. Necesita `google.clientId` en `config.js` (un cliente OAuth de tipo
@@ -108,8 +109,8 @@ desde Xcode, usa `"development"` y crea el token en ese entorno.
 
 ## Límites
 
-- Los eventos del calendario solo se leen; se editan en el iPhone. Las sesiones
-  que creas aquí sin Meet quedan en Punto., no en Calendario de Apple.
+- Los eventos del calendario solo se leen; se editan en el iPhone. Los eventos y
+  sesiones que creas aquí sin Meet quedan en Punto., no en Calendario de Apple.
 - Los avisos solo llegan mientras Punto. está abierto en alguna pestaña, y el
   resumen del domingo solo llega al iPhone.
 - El aviso de cada tarea se pone en el iPhone; la web lo respeta.

@@ -691,6 +691,10 @@ dialog.quick { margin: 14vh auto auto; }
   box-shadow: 0 30px 80px -30px rgb(0 0 0 / .45);
 }
 .quick-head { display: flex; align-items: center; justify-content: space-between; margin-right: -10px; }
+/* Tarea, Evento, Sesión y Proyecto caben junto a la X también en un celular. */
+.quick-head { gap: 8px; }
+.quick-head .segmented { min-width: 0; }
+@media (max-width: 420px) { .quick-head .segmented button { padding: 0 8px; } }
 .quick-title {
   width: 100%; padding: 6px 0 10px;
   background: none; border: 0; border-bottom: 1.5px solid var(--line); outline: none;
