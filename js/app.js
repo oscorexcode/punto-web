@@ -70,7 +70,7 @@ async function boot() {
   S.state.backend = cloudkitBackend(container);
   const fromICloud = (user) => {
     const n = user.nameComponents ?? {};
-    container.whenUserSignsOut().then(() => location.reload());
+    container.whenUserSignsOut().then(() => { forgetHere(); location.reload(); });
     return { id: user.userRecordName, name: [n.givenName, n.familyName].filter(Boolean).join(" "), label: config.environment === "development" ? "iCloud de desarrollo" : "iCloud" };
   };
   const user = await container.setUpAuth();
@@ -170,14 +170,35 @@ settings.configure({
   account: () => account,
   canInstall: () => !!installPrompt,
   install: () => installPrompt?.prompt(),
-  // iCloud se cierra con su propio botón (lo dibuja CloudKit JS en la barra).
+  // iCloud se cierra con su propio botón (lo dibuja CloudKit JS, escondido).
   canSignOut: () => !demo && (!!auth || !!$("#apple-sign-out-button")?.firstElementChild),
-  signOut: () => {
-    if (auth) return auth.signOut();
-    const button = $("#apple-sign-out-button");
-    (button.querySelector("a, button, [role='button']") ?? button.firstElementChild)?.click();
-  },
+  signOut,
 });
+
+/// Al salir, no queda nada tuyo en este navegador: ni tu nombre, ni el modo
+/// enfoque, ni el permiso de Google. Solo el tema claro u oscuro.
+function forgetHere() {
+  google.disconnect();
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith("punto.") && key !== "punto.theme") localStorage.removeItem(key);
+  }
+  sessionStorage.clear();
+}
+
+async function signOut() {
+  forgetHere();
+  if (auth) return auth.signOut();
+  // Apple cierra la sesión con su botón; al terminar, la página se recarga sola.
+  const button = $("#apple-sign-out-button");
+  (button?.querySelector(".apple-auth-button, a, button, [role='button']") ?? button?.firstElementChild)?.click();
+  // Si Apple no responde, se borra igual la sesión guardada en este navegador.
+  setTimeout(() => {
+    for (const path of ["/", location.pathname.replace(/[^/]*$/, "")]) {
+      document.cookie = `${config.containerIdentifier}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}`;
+    }
+    location.reload();
+  }, 5000);
+}
 
 prefs.bus.addEventListener("change", ({ detail }) => {
   if (detail === "theme") prefs.applyTheme();

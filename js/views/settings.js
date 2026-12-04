@@ -243,8 +243,15 @@ async function onClick(e) {
       google.disconnect();
       return render();
     case "sign-out": {
-      const yes = await confirmDialog({ title: "¿Cerrar sesión?", message: "Tus datos siguen en tu cuenta. Para volver a verlos aquí, entra otra vez.", confirm: "Cerrar sesión" });
-      if (yes) hooks.signOut();
+      const yes = await confirmDialog({
+        title: "¿Cerrar sesión?",
+        message: "Tus datos siguen en tu cuenta y en tu iPhone. De este navegador se borra todo lo tuyo (también la conexión con Google), y quien lo use después tendrá que entrar con su propia cuenta.",
+        confirm: "Cerrar sesión",
+      });
+      if (!yes) return;
+      target.disabled = true;
+      target.textContent = "Cerrando…";
+      hooks.signOut();
       return;
     }
     case "install":
