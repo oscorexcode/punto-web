@@ -176,9 +176,9 @@ function templateFrom(r) {
 function groupFrom(r) {
   return {
     ...base(r),
-    key: field(r, "key") || r.recordName,
+    key: field(r, "uid") || r.recordName,
     name: field(r, "name") ?? "",
-    order: field(r, "order") ?? 0,
+    order: field(r, "position") ?? 0,
     createdAt: field(r, "createdAt") ?? 0,
   };
 }
@@ -189,7 +189,7 @@ function placementFrom(r) {
   return {
     ...base(r),
     projectKey: field(r, "projectKey") ?? "",
-    groupKey: field(r, "groupKey") ?? "",
+    groupKey: field(r, "groupID") ?? "",
     isHidden: !!field(r, "isHidden"),
     updatedAt: field(r, "updatedAt") ?? 0,
   };
@@ -424,21 +424,21 @@ export function cloudkitBackend(container) {
     // Grupos y proyectos ocultos (siempre en tu base privada).
     async createGroup({ key, name, order, createdAt }) {
       return groupFrom(await create(container, "CD_ProjectGroup", {
-        CD_key: text(key), CD_name: text(name), CD_order: int(order), CD_createdAt: time(createdAt),
+        CD_uid: text(key), CD_name: text(name), CD_position: int(order), CD_createdAt: time(createdAt),
       }));
     },
     updateGroup: (group, patch) => update(container, group, {
       ...("name" in patch ? { CD_name: text(patch.name) } : {}),
-      ...("order" in patch ? { CD_order: int(patch.order) } : {}),
+      ...("order" in patch ? { CD_position: int(patch.order) } : {}),
     }),
     removeGroup: (group) => remove(container, group),
     async createPlacement({ projectKey, groupKey, isHidden, updatedAt }) {
       return placementFrom(await create(container, "CD_ProjectPlacement", {
-        CD_projectKey: text(projectKey), CD_groupKey: text(groupKey), CD_isHidden: int(isHidden ? 1 : 0), CD_updatedAt: time(updatedAt),
+        CD_projectKey: text(projectKey), CD_groupID: text(groupKey), CD_isHidden: int(isHidden ? 1 : 0), CD_updatedAt: time(updatedAt),
       }));
     },
     updatePlacement: (placement, patch) => update(container, placement, {
-      ...("groupKey" in patch ? { CD_groupKey: text(patch.groupKey) } : {}),
+      ...("groupKey" in patch ? { CD_groupID: text(patch.groupKey) } : {}),
       ...("isHidden" in patch ? { CD_isHidden: int(patch.isHidden ? 1 : 0) } : {}),
       CD_updatedAt: time(patch.updatedAt ?? Date.now()),
     }),

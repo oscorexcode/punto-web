@@ -67,11 +67,11 @@ function template(name, content) {
 }
 
 function group(key, name, order) {
-  return record("ProjectGroup", { CD_key: s(key), CD_name: s(name), CD_order: i(order), CD_createdAt: t(day(-12) + order) });
+  return record("ProjectGroup", { CD_uid: s(key), CD_name: s(name), CD_position: i(order), CD_createdAt: t(day(-12) + order) });
 }
 
 function placement(projectRecord, groupKey, hidden = false) {
-  return record("ProjectPlacement", { CD_projectKey: s(projectRecord.recordName), CD_groupKey: s(groupKey), CD_isHidden: i(hidden ? 1 : 0), CD_updatedAt: t(day(-1)) });
+  return record("ProjectPlacement", { CD_projectKey: s(projectRecord.recordName), CD_groupID: s(groupKey), CD_isHidden: i(hidden ? 1 : 0), CD_updatedAt: t(day(-1)) });
 }
 
 function seed() {

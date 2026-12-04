@@ -29,7 +29,8 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
   cada proyecto eliges el suyo. **Ocultar proyecto** lo quita de la lista, de
   Hoy y de los selectores (sus tareas siguen en tu día); al final de Proyectos,
   «Mostrar ocultos» los trae de vuelta. Grupos y ocultos son tuyos: viven en tu
-  iCloud privado (`CD_ProjectGroup`, `CD_ProjectPlacement`), así un proyecto
+  iCloud privado (`CD_ProjectGroup`: uid, name, position, createdAt;
+  `CD_ProjectPlacement`: projectKey, groupID, isHidden, updatedAt), así un proyecto
   compartido no cambia para los demás. Mientras iCloud de producción no tenga
   esos tipos, se guardan en el navegador y se suben solos después.
 - **Hoja de tarea**: título, día, hora, repetición, prioridad, estado, proyecto,
