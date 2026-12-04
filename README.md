@@ -1,8 +1,14 @@
 # Punto. en la web
 
-Lo mismo que la app de iPhone, en el navegador: lee y escribe los mismos datos
-de iCloud con CloudKit JS. No tiene servidor propio; cada quien entra con su
-Apple ID.
+Lo mismo que la app de iPhone, en el navegador y en Android. Los datos pueden
+vivir en dos lados (`backend` en `config.js`):
+
+- **iCloud** (`"cloudkit"`, el de hoy): los mismos datos de la app de iPhone,
+  con CloudKit JS. Se entra con Apple ID.
+- **Supabase** (`"supabase"`, en camino): una base propia para que cualquiera
+  entre con Google o Apple, tenga o no iPhone. Cómo armarla:
+  [supabase/README.md](supabase/README.md). Para probarla sin cambiar nada,
+  abre la página con `?backend=supabase`.
 
 Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
 `main`). La app iOS vive en otro repo, que es privado.
@@ -23,6 +29,10 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
 - **Buscar (⌘K o /)**: tareas, proyectos y eventos.
 - **Modo enfoque**: rondas de 15, 25 o 50 minutos con descansos de 5.
 
+**En Android** (y en Chrome o Edge de computadora) se instala como app: botón
+*Instalar* en la barra, o menú del navegador → *Agregar a la pantalla
+principal*. Abre aunque no haya internet (sin datos nuevos, claro).
+
 Atajos: `1`–`4` cambian de sección, `N` añade, `/` o `⌘K` busca, `←` `→`
 mueven la semana o el mes y `T` vuelve a hoy.
 
@@ -32,8 +42,11 @@ Módulos ES sin paso de compilación. Para publicar basta con subir los archivos
 
 ```
 index.html          inicio de sesión y el armazón (barra lateral o inferior)
-config.js           contenedor, token y entorno de CloudKit
-js/cloud.js         CloudKit: leer zonas, guardar y borrar registros CD_*
+config.js           dónde viven los datos, token de CloudKit, proyecto de Supabase
+manifest.webmanifest, sw.js, icons/   para instalarla como app
+js/backends/cloudkit.js   iCloud: leer zonas, guardar y borrar registros CD_*
+js/backends/supabase.js   Supabase: cuentas de Google/Apple y las tablas
+js/backends/supabase-demo.js   un Supabase de mentira para ?demo&backend=supabase
 js/store.js         estado y reglas (las mismas que DayItems en la app)
 js/dates.js         fechas en español de México, semana ISO que empieza en lunes
 js/ui.js            íconos, puntos de avance, avisos, confirmaciones
@@ -42,6 +55,7 @@ js/app.js           rutas (#/hoy, #/semana, #/mes, #/proyectos/<id>), acciones y
 js/views/*.js       una vista por archivo, más la hoja, añadir, buscar y enfoque
 styles/base.css     colores, tipos, controles, barra y animaciones
 styles/views.css    cada vista
+supabase/schema.sql tablas y reglas de acceso de Supabase
 ```
 
 ## Verla sin token
@@ -51,7 +65,8 @@ python3 -m http.server 8080
 ```
 
 Abre `http://localhost:8080/?demo`. Usa datos de mentira con el mismo formato
-que guarda la app, e incluye un proyecto compartido.
+que guarda la app, e incluye un proyecto compartido. Con
+`?demo&backend=supabase` usa los mismos datos, pero por la ruta de Supabase.
 
 ## Conectarla a tu iCloud
 
@@ -59,7 +74,8 @@ que guarda la app, e incluye un proyecto compartido.
    `iCloud.com.oscore.punto` → entorno **Production** → *Tokens & Keys* →
    *API Tokens* → nuevo token.
    - *Sign in Callback*: **postMessage**.
-   - *Allowed Origins*: `https://oscorexcode.github.io` y `http://localhost:8080`.
+   - *Allowed Origins*: `oscorexcode.github.io` (el campo solo acepta `https`, así
+     que en `http://localhost` el token no sirve; ahí usa `?demo`).
 2. Pega el token en `config.js`. Es público por diseño: va dentro de la página.
 3. En *Schema*, confirma que el esquema esté publicado en Production. Si
    TestFlight ya sincroniza, lo está.

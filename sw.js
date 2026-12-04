@@ -1,0 +1,34 @@
+// Para instalar Punto. como app (Android, Chrome, Edge) y abrir aunque no haya
+// internet. Siempre pide primero lo más nuevo; sin conexión, usa la última copia.
+// Los datos (iCloud, Supabase) nunca pasan por aquí: solo los archivos de la página.
+
+const CACHE = "punto-v1";
+
+self.addEventListener("install", () => self.skipWaiting());
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      // Un segundo intento si la red falla de golpe: sin él, un archivo que no
+      // llega deja la página en blanco.
+      const response = await fetch(request).catch(() => fetch(request));
+      if (response.ok) cache.put(request, response.clone());
+      return response;
+    } catch (error) {
+      const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" });
+      if (cached) return cached;
+      throw error;
+    }
+  })());
+});

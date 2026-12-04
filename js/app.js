@@ -1,8 +1,9 @@
-// Armazón de la web: entrar con iCloud, secciones por dirección (#/hoy…),
+// Armazón de la web: entrar (iCloud, o Google/Apple con Supabase), secciones por dirección (#/hoy…),
 // atajos de teclado, arrastrar tareas y volver a dibujar cuando algo cambia.
 
 import { config } from "../config.js";
 import * as D from "./dates.js";
+import { cloudkitBackend } from "./backends/cloudkit.js";
 import * as S from "./store.js";
 import { icon, reducedMotion, toast } from "./ui.js";
 import * as editor from "./views/editor.js";
@@ -14,26 +15,36 @@ import * as search from "./views/search.js";
 import * as today from "./views/today.js";
 import * as week from "./views/week.js";
 
-const demo = new URLSearchParams(location.search).has("demo");
+const params = new URLSearchParams(location.search);
+const demo = params.has("demo");
+// Dónde viven los datos: lo que diga config.js, salvo que la dirección pida otro.
+const backendName = ["cloudkit", "supabase"].includes(params.get("backend")) ? params.get("backend") : config.backend;
 const $ = (s) => document.querySelector(s);
 const viewEl = $("#view");
 let lastRoute = null;
+let auth = null;
 
 // Íconos de la barra (el HTML solo dice cuál va en cada lugar).
 for (const el of document.querySelectorAll("[data-icon]")) el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon, Number(el.dataset.size) || 22));
 
-boot().catch(report);
+document.body.dataset.backend = backendName;
+boot().catch((error) => {
+  report(error);
+  if (document.body.dataset.state === "boot") showSignIn();
+});
 
 // MARK: Entrar
 
 async function boot() {
   S.state.environment = config.environment;
+  if (backendName === "supabase") return bootSupabase();
   if (demo) {
     const { demoContainer } = await import("./demo.js");
-    S.state.container = demoContainer();
-    return signedIn(S.state.container.userIdentity);
+    const container = demoContainer();
+    S.state.backend = cloudkitBackend(container);
+    return signedIn({ id: container.userIdentity.userRecordName, name: "Alex Demo", label: "Modo demo · datos de ejemplo" });
   }
-  if (!config.apiToken || config.apiToken.startsWith("PEGA")) return showSignIn({ missingToken: true });
+  if (!config.apiToken || config.apiToken.startsWith("PEGA")) return showSignIn({ note: "Esta copia aún no tiene su token de CloudKit, así que no puede entrar a iCloud." });
   await loadScript("https://cdn.apple-cloudkit.com/ck/2/cloudkit.js");
   CloudKit.configure({
     containers: [{
@@ -47,27 +58,65 @@ async function boot() {
       },
     }],
   });
-  S.state.container = CloudKit.getDefaultContainer();
-  const user = await S.state.container.setUpAuth();
-  user ? signedIn(user) : showSignIn();
+  const container = CloudKit.getDefaultContainer();
+  S.state.backend = cloudkitBackend(container);
+  const fromICloud = (user) => {
+    const n = user.nameComponents ?? {};
+    container.whenUserSignsOut().then(() => location.reload());
+    return { id: user.userRecordName, name: [n.givenName, n.familyName].filter(Boolean).join(" "), label: config.environment === "development" ? "iCloud de desarrollo" : "iCloud" };
+  };
+  const user = await container.setUpAuth();
+  if (user) return signedIn(fromICloud(user));
+  showSignIn();
+  container.whenUserSignsIn().then((u) => signedIn(fromICloud(u))).catch(() => showSignIn());
 }
 
-function showSignIn({ missingToken = false } = {}) {
+async function bootSupabase() {
+  const sb = await import("./backends/supabase.js");
+  let client;
+  if (demo) {
+    const [{ demoContainer }, fake] = await Promise.all([import("./demo.js"), import("./backends/supabase-demo.js")]);
+    client = fake.demoClient(fake.rowsFrom(await cloudkitBackend(demoContainer()).load()));
+  } else {
+    if (!config.supabase?.url || !config.supabase?.publishableKey) {
+      return showSignIn({ providers: true, note: "Esta copia aún no tiene su proyecto de Supabase, así que todavía no puede entrar." });
+    }
+    client = await sb.connect(config.supabase);
+  }
+  auth = {
+    signIn: (provider) => sb.signIn(client, provider),
+    signOut: () => sb.signOut(client).then(() => location.reload()),
+  };
+  S.state.backend = sb.supabaseBackend(client);
+  const user = await sb.currentUser(client);
+  if (!user) return showSignIn({ providers: true });
+  sb.onSignOut(client, () => location.reload());
+  signedIn({ id: user.id, name: sb.displayName(user), label: demo ? "Modo demo · Supabase" : "Tu cuenta de Punto." });
+  S.watch();
+}
+
+function showSignIn({ note = "", providers = false } = {}) {
   document.body.dataset.state = "signin";
-  $(".signin-note").hidden = !missingToken;
-  if (!missingToken) S.state.container.whenUserSignsIn().then(signedIn).catch(() => showSignIn());
+  $(".signin-note").textContent = note;
+  $(".signin-note").hidden = !note;
+  $(".signin-providers").hidden = !providers;
+  $("#apple-sign-in-button").hidden = providers;
+  $(".signin-lead").textContent = providers
+    ? "Tus tareas, proyectos y agenda, en cualquier computadora o celular. Entra con tu cuenta de Google o de Apple."
+    : "Tus tareas, proyectos y agenda de la app, en la computadora. Lo que cambies aquí se ve en tu iPhone, y al revés.";
+  for (const button of document.querySelectorAll("[data-provider]")) button.disabled = !auth;
+  $(".signin-demo").search = backendName === config.backend ? "?demo" : `?demo&backend=${backendName}`;
   S.state.me = null;
   S.state.loaded = false;
 }
 
-function signedIn(user) {
-  S.state.me = user.userRecordName;
-  const n = user.nameComponents ?? {};
-  S.state.userName = [n.givenName, n.familyName].filter(Boolean).join(" ");
+function signedIn({ id, name, label }) {
+  S.state.me = id;
+  S.state.userName = name;
   document.body.dataset.state = "app";
-  $(".account-name").textContent = S.state.userName || "Tu cuenta";
-  $(".account-env").textContent = demo ? "Modo demo · datos de ejemplo" : config.environment === "development" ? "iCloud de desarrollo" : "iCloud";
-  if (!demo) S.state.container.whenUserSignsOut().then(() => location.reload());
+  $(".account-name").textContent = name || "Tu cuenta";
+  $(".account-env").textContent = label;
+  $(".sign-out").hidden = !auth || demo;
   route();
   S.load().then(() => focus.resume());
 }
@@ -81,6 +130,32 @@ function loadScript(src) {
     document.head.append(script);
   });
 }
+
+// Instalar como app: el botón solo aparece cuando el navegador lo ofrece (Android, Chrome, Edge).
+let installPrompt = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $(".install").hidden = false;
+});
+addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $(".install").hidden = true;
+  toast("Listo: Punto. ya está entre tus apps.");
+});
+
+// Botones de Google y Apple (fuera de la app, en la pantalla de entrada).
+document.querySelector(".signin-providers").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-provider]");
+  if (!button || !auth) return;
+  button.setAttribute("aria-busy", "true");
+  try {
+    await auth.signIn(button.dataset.provider);
+  } catch (error) {
+    button.removeAttribute("aria-busy");
+    toast(error.message, { tone: "error" });
+  }
+});
 
 // MARK: Secciones
 
@@ -205,6 +280,8 @@ document.addEventListener("click", (e) => {
     case "new-project": return quick.open("project");
     case "search": return search.open();
     case "refresh": return S.load();
+    case "sign-out": return auth?.signOut();
+    case "install": return installPrompt?.prompt();
     case "week-prev": week.move(-1); return render();
     case "week-next": week.move(1); return render();
     case "week-today": week.goToday(); return render();
@@ -355,5 +432,7 @@ function report(error) {
     ZONE_NOT_FOUND: "Aún no hay datos de Punto. en este iCloud. Abre la app en tu iPhone primero.",
     QUOTA_EXCEEDED: "Tu iCloud está lleno. Libera espacio para seguir guardando.",
   };
-  toast(messages[code] ?? `iCloud no respondió (${error?.message || error}). Recarga la página e inténtalo de nuevo.`, { tone: "error" });
+  if (messages[code]) return toast(messages[code], { tone: "error" });
+  if (backendName === "supabase") return toast(error?.message || "Algo falló. Recarga la página e inténtalo de nuevo.", { tone: "error" });
+  toast(`iCloud no respondió (${error?.message || error}). Recarga la página e inténtalo de nuevo.`, { tone: "error" });
 }

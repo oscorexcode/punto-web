@@ -1,12 +1,12 @@
 // Estado de la web y las reglas de la app: qué hay en cada día (`DayItems`),
 // el avance de los proyectos y los cambios a las tareas. Cada cambio se ve
-// de inmediato y se guarda en iCloud; si falla, se deshace.
+// de inmediato y se guarda (en iCloud o en Supabase, según `state.backend`);
+// si falla, se deshace.
 
-import * as cloud from "./cloud.js";
 import * as D from "./dates.js";
 
 export const state = {
-  container: null,
+  backend: null,
   me: null,
   userName: "",
   environment: "production",
@@ -25,11 +25,11 @@ const failed = (error) => bus.dispatchEvent(Object.assign(new Event("error"), { 
 // MARK: Cargar
 
 export async function load() {
-  if (!state.container || state.syncing) return;
+  if (!state.backend || state.syncing) return;
   state.syncing = true;
   changed();
   try {
-    const data = await cloud.loadAll(state.container);
+    const data = await state.backend.load();
     state.tasks = data.tasks;
     state.projects = data.projects;
     state.events = data.events;
@@ -42,6 +42,16 @@ export async function load() {
     state.syncing = false;
     changed();
   }
+}
+
+/// Cambios hechos en otro dispositivo o pestaña: se trae todo otra vez, una
+/// sola vez aunque lleguen varios avisos juntos (incluidos los de lo propio).
+let remoteTimer;
+export function watch() {
+  state.backend.watch?.(() => {
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(load, 1200);
+  });
 }
 
 function link() {
@@ -180,57 +190,26 @@ const nextOccurrenceDay = (task) =>
 
 // MARK: Cambios
 
-/// Campos de iCloud para un cambio de tarea.
-function taskFields(patch) {
-  const f = {};
-  for (const [key, value] of Object.entries(patch)) {
-    switch (key) {
-      case "title": case "notes": case "repeatRaw": f["CD_" + key] = cloud.text(value ?? ""); break;
-      case "isDone": case "isActive": f["CD_" + key] = cloud.int(value ? 1 : 0); break;
-      case "priority": f.CD_priority = cloud.int(value); break;
-      case "day": case "completedAt": f["CD_" + key] = value == null ? cloud.none("TIMESTAMP") : cloud.time(value); break;
-      case "minuteOfDay": f.CD_minuteOfDay = value == null ? cloud.none("INT64") : cloud.int(value); break;
-      case "subtasks": f.CD_subtasksRaw = cloud.text(value.length ? JSON.stringify(value) : ""); break;
-      case "projectRef": f.CD_project = value == null ? cloud.none("STRING") : cloud.text(value); break;
-      case "assigneeID": case "assigneeName": f["CD_" + key] = value == null ? cloud.none("STRING") : cloud.text(value); break;
-    }
-  }
-  return f;
-}
-
-function projectFields(patch) {
-  const f = {};
-  for (const [key, value] of Object.entries(patch)) {
-    switch (key) {
-      case "name": case "notes": f["CD_" + key] = cloud.text(value ?? ""); break;
-      case "tone": f.CD_tone = cloud.int(value); break;
-      case "dueDate": f.CD_dueDate = value == null ? cloud.none("TIMESTAMP") : cloud.time(value); break;
-      case "links": f.CD_linksRaw = cloud.text(value.length ? JSON.stringify(value) : ""); break;
-    }
-  }
-  return f;
-}
-
-/// Aplica el cambio en pantalla, lo guarda y, si iCloud lo rechaza, lo deshace.
-async function apply(item, patch, toFields) {
+/// Aplica el cambio en pantalla, lo guarda y, si se rechaza, lo deshace.
+async function apply(item, patch, save) {
   const before = Object.fromEntries(Object.keys(patch).map((k) => [k, item[k]]));
   Object.assign(item, patch);
   if ("projectRef" in patch) link();
   changed();
   try {
-    await cloud.update(state.container, item, toFields(patch));
+    await save(item, patch);
   } catch (error) {
     Object.assign(item, before);
     if ("projectRef" in patch) link();
     changed();
     failed(error);
-    if (error.code === "CONFLICT") load();
+    if (state.backend.isConflict(error)) load();
     throw error;
   }
 }
 
-export const updateTask = (task, patch) => apply(task, patch, taskFields).catch(() => {});
-export const updateProject = (project, patch) => apply(project, patch, projectFields).catch(() => {});
+export const updateTask = (task, patch) => apply(task, patch, (t, p) => state.backend.updateTask(t, p)).catch(() => {});
+export const updateProject = (project, patch) => apply(project, patch, (p, x) => state.backend.updateProject(p, x)).catch(() => {});
 
 /// Como `TaskItem.toggle()`: al marcarla, si se repite, crea la siguiente; al
 /// desmarcarla, quita esa siguiente.
@@ -279,19 +258,8 @@ export async function addTask(input) {
   };
   state.tasks.push(task);
   changed();
-  const fields = {
-    CD_title: cloud.text(task.title), CD_notes: cloud.text(task.notes), CD_isDone: cloud.int(0),
-    CD_isActive: cloud.int(0), CD_createdAt: cloud.time(now), CD_repeatRaw: cloud.text(task.repeatRaw),
-    CD_priority: cloud.int(task.priority), CD_subtasksRaw: cloud.text(task.subtasks.length ? JSON.stringify(task.subtasks) : ""),
-  };
-  if (task.day != null) fields.CD_day = cloud.time(task.day);
-  if (task.minuteOfDay != null) fields.CD_minuteOfDay = cloud.int(task.minuteOfDay);
-  if (project) fields.CD_project = cloud.text(project.recordName);
-  if (task.assigneeID) fields.CD_assigneeID = cloud.text(task.assigneeID);
-  if (task.assigneeName) fields.CD_assigneeName = cloud.text(task.assigneeName);
   try {
-    const saved = await cloud.create(state.container, "CD_TaskItem", fields, project ? { scope: project.scope, zoneID: project.zoneID } : {});
-    Object.assign(task, { recordName: saved.recordName, changeTag: saved.recordChangeTag, zoneID: saved.zoneID, scope: saved.scope, pending: false });
+    Object.assign(task, await state.backend.createTask(task), { pending: false });
     changed();
     return task;
   } catch (error) {
@@ -308,7 +276,7 @@ export async function deleteTask(task) {
   state.tasks.splice(index, 1);
   changed();
   try {
-    await cloud.remove(state.container, task);
+    await state.backend.removeTask(task);
   } catch (error) {
     state.tasks.splice(index, 0, task);
     changed();
@@ -317,15 +285,10 @@ export async function deleteTask(task) {
 }
 
 export async function addProject({ name, tone = 0, dueDate = null }) {
-  const now = Date.now();
-  const fields = {
-    CD_name: cloud.text(name), CD_tone: cloud.int(tone), CD_createdAt: cloud.time(now),
-    CD_isShared: cloud.int(0), CD_notes: cloud.text(""), CD_linksRaw: cloud.text(""),
-  };
-  if (dueDate != null) fields.CD_dueDate = cloud.time(D.startOfDay(dueDate));
   try {
-    const saved = await cloud.create(state.container, "CD_Project", fields);
-    const project = cloud.projectFrom(saved);
+    const project = await state.backend.createProject({
+      name, tone, dueDate: dueDate == null ? null : D.startOfDay(dueDate), createdAt: Date.now(),
+    });
     state.projects.push(project);
     changed();
     return project;

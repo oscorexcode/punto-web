@@ -9,6 +9,9 @@
   <meta name="theme-color" content="#ECE7DF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1C1C1C" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23F26B2A'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Punto.">
   <link rel="preconnect" href="https://cdn.apple-cloudkit.com">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/views.css">
@@ -25,7 +28,17 @@
     <div class="signin-body">
       <p class="signin-lead">Tus tareas, proyectos y agenda de la app, en la computadora. Lo que cambies aquí se ve en tu iPhone, y al revés.</p>
       <div id="apple-sign-in-button" class="signin-button"></div>
-      <p class="signin-note" hidden>Esta copia aún no tiene su token de CloudKit, así que no puede entrar a iCloud.</p>
+      <div class="signin-providers" hidden>
+        <button class="provider provider-google" data-provider="google">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+          Continuar con Google
+        </button>
+        <button class="provider provider-apple" data-provider="apple">
+          <svg width="16" height="18" viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>
+          Continuar con Apple
+        </button>
+      </div>
+      <p class="signin-note" hidden></p>
       <a class="signin-demo" href="?demo">Ver con datos de ejemplo</a>
     </div>
   </section>
@@ -43,17 +56,25 @@
       </div>
       <div class="rail-tools">
         <button class="rail-tool" data-action="search" data-icon="search" data-size="18">Buscar <kbd>⌘&nbsp;K</kbd></button>
+        <button class="rail-tool install" data-action="install" data-icon="download" data-size="18" hidden>Instalar</button>
         <button class="rail-tool sync" data-action="refresh" data-icon="refresh" data-size="18">Actualizar</button>
         <div class="account">
           <span class="account-name"></span>
           <span class="account-env"></span>
           <div id="apple-sign-out-button"></div>
         </div>
+        <button class="rail-tool sign-out" data-action="sign-out" data-icon="exit" data-size="18" hidden>Salir</button>
       </div>
     </nav>
     <main id="view" tabindex="-1"></main>
   </div>
 
   <script type="module" src="js/app.js"></script>
+  <script>
+    // Para instalarla como app (Android y computadora). Fuera de https no se puede.
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    }
+  </script>
 </body>
 </html>

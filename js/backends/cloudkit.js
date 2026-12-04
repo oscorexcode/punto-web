@@ -211,3 +211,71 @@ function throwIfErrors(response) {
   error.code = e.ckErrorCode || e.serverErrorCode;
   throw error;
 }
+
+// MARK: Lo que usa la web
+// El mismo contrato que `backends/supabase.js`: la web no sabe dónde vive cada cosa.
+
+/// Campos de iCloud para un cambio de tarea.
+function taskFields(patch) {
+  const f = {};
+  for (const [key, value] of Object.entries(patch)) {
+    switch (key) {
+      case "title": case "notes": case "repeatRaw": f["CD_" + key] = text(value ?? ""); break;
+      case "isDone": case "isActive": f["CD_" + key] = int(value ? 1 : 0); break;
+      case "priority": f.CD_priority = int(value); break;
+      case "day": case "completedAt": f["CD_" + key] = value == null ? none("TIMESTAMP") : time(value); break;
+      case "minuteOfDay": f.CD_minuteOfDay = value == null ? none("INT64") : int(value); break;
+      case "subtasks": f.CD_subtasksRaw = text(value.length ? JSON.stringify(value) : ""); break;
+      case "projectRef": f.CD_project = value == null ? none("STRING") : text(value); break;
+      case "assigneeID": case "assigneeName": f["CD_" + key] = value == null ? none("STRING") : text(value); break;
+    }
+  }
+  return f;
+}
+
+function projectFields(patch) {
+  const f = {};
+  for (const [key, value] of Object.entries(patch)) {
+    switch (key) {
+      case "name": case "notes": f["CD_" + key] = text(value ?? ""); break;
+      case "tone": f.CD_tone = int(value); break;
+      case "dueDate": f.CD_dueDate = value == null ? none("TIMESTAMP") : time(value); break;
+      case "links": f.CD_linksRaw = text(value.length ? JSON.stringify(value) : ""); break;
+    }
+  }
+  return f;
+}
+
+export function cloudkitBackend(container) {
+  return {
+    load: () => loadAll(container),
+    updateTask: (task, patch) => update(container, task, taskFields(patch)),
+    updateProject: (project, patch) => update(container, project, projectFields(patch)),
+    /// `task` ya trae todos sus campos; devuelve lo que hay que mezclarle al guardarse.
+    async createTask(task) {
+      const fields = {
+        CD_title: text(task.title), CD_notes: text(task.notes), CD_isDone: int(0), CD_isActive: int(0),
+        CD_createdAt: time(task.createdAt), CD_repeatRaw: text(task.repeatRaw), CD_priority: int(task.priority),
+        CD_subtasksRaw: text(task.subtasks.length ? JSON.stringify(task.subtasks) : ""),
+      };
+      if (task.day != null) fields.CD_day = time(task.day);
+      if (task.minuteOfDay != null) fields.CD_minuteOfDay = int(task.minuteOfDay);
+      if (task.project) fields.CD_project = text(task.project.recordName);
+      if (task.assigneeID) fields.CD_assigneeID = text(task.assigneeID);
+      if (task.assigneeName) fields.CD_assigneeName = text(task.assigneeName);
+      const place = task.project ? { scope: task.project.scope, zoneID: task.project.zoneID } : {};
+      const saved = await create(container, "CD_TaskItem", fields, place);
+      return { recordName: saved.recordName, recordType: "CD_TaskItem", changeTag: saved.recordChangeTag, zoneID: saved.zoneID, scope: saved.scope };
+    },
+    async createProject({ name, tone, dueDate, createdAt }) {
+      const fields = {
+        CD_name: text(name), CD_tone: int(tone), CD_createdAt: time(createdAt),
+        CD_isShared: int(0), CD_notes: text(""), CD_linksRaw: text(""),
+      };
+      if (dueDate != null) fields.CD_dueDate = time(dueDate);
+      return projectFrom(await create(container, "CD_Project", fields));
+    },
+    removeTask: (task) => remove(container, task),
+    isConflict: (error) => error.code === "CONFLICT",
+  };
+}
