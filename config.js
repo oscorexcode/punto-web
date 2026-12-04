@@ -22,7 +22,7 @@ export const config = {
   // https://oscorexcode.github.io y http://127.0.0.1:8080. Pega aquí su ID de
   // cliente (no es secreto). Vacío: la web solo ofrece FaceTime y Sin video.
   google: {
-    clientId: "",
+    clientId: "53744165648-1npjufvng3em3em2gva77hdjurt3gsi2.apps.googleusercontent.com",
   },
 
   // Supabase → tu proyecto → Project Settings → API Keys.
