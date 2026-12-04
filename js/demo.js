@@ -106,6 +106,15 @@ function seed() {
     task("Probar menú", { project: team, day: 1, minute: 1110, assignee: [ME, "Tú"] }, SHARED),
     task("Cotizar flores", { project: team, active: true, assignee: ["_ana", "Ana"] }, SHARED),
     task("Música de la fiesta", { project: team, assignee: ["_ana", "Ana"] }, SHARED),
+    // La invitación del proyecto, como la guarda iCloud (no es un registro de Core Data).
+    {
+      recordType: "cloudkit.share", recordName: "cloudkit.zoneshare", zoneID: SHARED, shortGUID: "0DEMOshare1234",
+      participants: [
+        { participantId: "p1", type: "OWNER", acceptanceStatus: "ACCEPTED", permission: "READ_WRITE", userIdentity: { userRecordName: "_ana", nameComponents: { givenName: "Ana", familyName: "Ruiz" }, lookupInfo: { emailAddress: "ana@example.com" } } },
+        { participantId: "p2", type: "USER", acceptanceStatus: "ACCEPTED", permission: "READ_WRITE", userIdentity: { userRecordName: ME, nameComponents: { givenName: "Alex", familyName: "Demo" } } },
+        { participantId: "p3", type: "USER", acceptanceStatus: "PENDING", permission: "READ_WRITE", userIdentity: { nameComponents: { givenName: "Diego" }, lookupInfo: { phoneNumber: "+525512345678" } } },
+      ],
+    },
   ];
   return { mine, shared };
 }
@@ -141,6 +150,13 @@ class DemoDatabase {
       saved.push(structuredClone(next));
     }
     return { hasErrors: false, records: saved };
+  }
+
+  async fetchRecords(refs, { zoneID } = {}) {
+    await wait(250);
+    const found = refs.map((r) => this.records.get(r.recordName)).filter((r) => r && (!zoneID || r.zoneID.zoneName === zoneID.zoneName));
+    if (!found.length) return { hasErrors: true, errors: [{ ckErrorCode: "NOT_FOUND", reason: "No existe" }] };
+    return { hasErrors: false, records: structuredClone(found) };
   }
 
   async deleteRecords(records) {

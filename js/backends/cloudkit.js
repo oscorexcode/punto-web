@@ -171,6 +171,53 @@ export const time = (value) => ({ value, type: "TIMESTAMP" });
 /// Quita el valor de un campo opcional (fecha, hora, proyecto…).
 export const none = (type) => ({ value: null, type });
 
+// MARK: Personas de un proyecto compartido
+
+const SHARE_ZONE = ZONE_PREFIX + ".share.";
+
+/// La invitación de un proyecto compartido (la «zoneshare» de su zona) con su
+/// enlace y sus personas. `null` si el proyecto no está compartido.
+/// Solo se lee: invitar a alguien nuevo cambia la zona y eso lo hace el iPhone.
+export async function fetchShare(container, project, me) {
+  if (!project.zoneID?.zoneName?.startsWith(SHARE_ZONE)) return null;
+  const response = await database(container, project.scope)
+    .fetchRecords([{ recordName: "cloudkit.zoneshare" }], { zoneID: project.zoneID });
+  if (response.hasErrors) {
+    const code = response.errors[0]?.ckErrorCode || response.errors[0]?.serverErrorCode;
+    if (code === "NOT_FOUND" || code === "UNKNOWN_ITEM") return null;
+    throwIfErrors(response);
+  }
+  const record = response.records?.[0];
+  return record ? shareFrom(record, me) : null;
+}
+
+function shareFrom(record, me) {
+  const guid = record.shortGUID ?? record.share?.shortGUID ?? null;
+  const url = record.shareURL ?? record.url ?? (guid ? `https://www.icloud.com/share/${guid}` : null);
+  const list = [...(record.participants ?? [])];
+  // Por si el dueño no viene en la lista de personas.
+  const ownerName = record.owner?.userIdentity?.userRecordName;
+  if (record.owner && !list.some((p) => p.userIdentity?.userRecordName === ownerName)) list.unshift({ ...record.owner, type: "OWNER" });
+  const members = list
+    .filter((p) => p.type !== "PUBLIC_USER" && p.acceptanceStatus !== "REMOVED")
+    .map((p) => {
+      const identity = p.userIdentity ?? {};
+      const n = identity.nameComponents ?? {};
+      const email = identity.lookupInfo?.emailAddress ?? null;
+      const phone = identity.lookupInfo?.phoneNumber ?? null;
+      const isMe = !!me && identity.userRecordName === me;
+      return {
+        id: p.participantId ?? identity.userRecordName ?? email ?? phone ?? crypto.randomUUID(),
+        name: [n.givenName, n.familyName].filter(Boolean).join(" ") || email || phone || "Alguien",
+        email, phone, isMe,
+        isOwner: p.type === "OWNER",
+        status: p.type === "OWNER" ? "ACCEPTED" : p.acceptanceStatus ?? "UNKNOWN",
+      };
+    })
+    .sort((a, b) => b.isOwner - a.isOwner || b.isMe - a.isMe);
+  return { url, members };
+}
+
 // MARK: Escribir
 
 function database(container, scope) {
@@ -292,6 +339,7 @@ export function cloudkitBackend(container) {
     },
     removeTask: (task) => remove(container, task),
     removeTemplate: (template) => remove(container, template),
+    share: (project, me) => fetchShare(container, project, me),
     isConflict: (error) => error.code === "CONFLICT",
   };
 }

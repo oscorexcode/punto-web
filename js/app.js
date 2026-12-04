@@ -11,6 +11,7 @@ import { icon, reducedMotion, toast } from "./ui.js";
 import * as editor from "./views/editor.js";
 import * as focus from "./views/focus.js";
 import * as month from "./views/month.js";
+import * as people from "./views/people.js";
 import * as projects from "./views/projects.js";
 import * as quick from "./views/quickadd.js";
 import * as search from "./views/search.js";
@@ -339,6 +340,7 @@ document.addEventListener("click", (e) => {
     case "month-next": month.move(1); return render();
     case "month-today": month.goToday(); return render();
     case "month-select": month.view.selected = Number(target.dataset.day); return render();
+    case "project-people": return people.open(id);
     case "project-due-clear": {
       const project = S.projectById(id);
       return project && S.updateProject(project, { dueDate: null });

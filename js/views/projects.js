@@ -88,6 +88,7 @@ export function renderDetail(id) {
             </div>
             <div class="project-hero-foot">
               <span class="project-due">${project.isShared ? icon("people", 15) : ""}${project.dueDate != null ? D.due(project.dueDate) : "Sin fecha de entrega"}</span>
+              <button class="hero-btn" data-action="project-people" data-id="${pid}">${icon(project.isShared ? "people" : "invite", 16)}${project.isShared ? "Personas" : "Invitar"}</button>
               <div class="tones" role="radiogroup" aria-label="Tono de la tarjeta">
                 ${[0, 1, 2, 3].map((t) => `<button class="tone-swatch tone-${t}" role="radio" aria-checked="${tone(project.tone) === t}" aria-label="${TONES[t]}" title="${TONES[t]}" data-action="project-tone" data-tone="${t}" data-id="${pid}"></button>`).join("")}
               </div>
