@@ -3,6 +3,7 @@
 // Todo se guarda al cambiarlo.
 
 import * as D from "../dates.js";
+import * as google from "../google.js";
 import * as notify from "../notify.js";
 import * as prefs from "../prefs.js";
 import * as S from "../store.js";
@@ -152,7 +153,14 @@ function render() {
           </div>
           <div class="set-row">
             <span class="set-icon" aria-hidden="true">${icon("video", 20)}</span>
-            <span class="set-text grow"><strong>Google Meet</strong><small>Se conecta en la app de iPhone. Las sesiones con Meet llegan aquí con su enlace.</small></span>
+            <span class="set-text grow"><strong>Google Meet</strong><small>${!google.isConfigured()
+              ? "Para crear sesiones con Meet desde aquí falta activar Google en la web. Las que crees en el iPhone llegan aquí con su enlace."
+              : google.isConnected()
+                ? `Conectada: ${esc(google.email() ?? "tu cuenta de Google")}. Las sesiones con Meet se crean en su Google Calendar.`
+                : "Para crear sesiones con Meet desde aquí. Te pide entrar con Google y el permiso dura mientras la pestaña esté abierta."}</small></span>
+            ${!google.isConfigured() ? "" : google.isConnected()
+              ? `<button class="btn btn-quiet btn-small" data-action="google-disconnect">Desconectar</button>`
+              : `<button class="btn btn-solid btn-small" data-action="google-connect">Conectar</button>`}
           </div>
         </div>
       </section>
@@ -229,6 +237,11 @@ async function onClick(e) {
       return refresh();
     }
     case "refresh": return S.load();
+    case "google-connect":
+      return google.connect().then(() => render(), (error) => toast(error.message, { tone: "error" }));
+    case "google-disconnect":
+      google.disconnect();
+      return render();
     case "sign-out": {
       const yes = await confirmDialog({ title: "¿Cerrar sesión?", message: "Tus datos siguen en tu cuenta. Para volver a verlos aquí, entra otra vez.", confirm: "Cerrar sesión" });
       if (yes) hooks.signOut();

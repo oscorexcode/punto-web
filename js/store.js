@@ -396,3 +396,22 @@ export function assignTask(task, assignID) {
   const member = assignable(task.project).find((m) => m.assignID === assignID);
   return updateTask(task, { assigneeID: assignID, assigneeName: member?.name ?? task.assigneeName ?? null });
 }
+
+// MARK: Sesiones y eventos
+
+/// Guarda una sesión o evento hecho en la web (se ve al momento; si falla, se quita).
+export async function addEvent(input) {
+  if (!state.backend.createEvent) throw new Error("Aquí todavía no se pueden crear sesiones.");
+  const event = { ...input, recordName: "pendiente-" + newID(), recordType: "CD_CalendarEvent", isAllDay: false, location: null, pending: true };
+  state.events.push(event);
+  changed();
+  try {
+    Object.assign(event, await state.backend.createEvent(input), { pending: false });
+    changed();
+    return event;
+  } catch (error) {
+    state.events = state.events.filter((e) => e !== event);
+    changed();
+    throw error;
+  }
+}

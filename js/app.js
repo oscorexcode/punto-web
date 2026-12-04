@@ -4,6 +4,7 @@
 import { config } from "../config.js";
 import * as D from "./dates.js";
 import { cloudkitBackend } from "./backends/cloudkit.js";
+import * as google from "./google.js";
 import * as notify from "./notify.js";
 import * as prefs from "./prefs.js";
 import * as S from "./store.js";
@@ -21,6 +22,7 @@ import * as week from "./views/week.js";
 
 const params = new URLSearchParams(location.search);
 const demo = params.has("demo");
+if (demo) google.useDemo();
 // Dónde viven los datos: lo que diga config.js, salvo que la dirección pida otro.
 const backendName = ["cloudkit", "supabase"].includes(params.get("backend")) ? params.get("backend") : config.backend;
 const $ = (s) => document.querySelector(s);

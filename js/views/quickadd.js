@@ -1,8 +1,11 @@
-// Añadir (+): una tarea o un proyecto, como la hoja rápida de la app.
+// Añadir (+): una tarea, una sesión (con Meet, FaceTime o sin video) o un
+// proyecto, como la hoja rápida de la app.
 
 import * as D from "../dates.js";
+import * as google from "../google.js";
 import * as S from "../store.js";
 import { esc, icon, toast } from "../ui.js";
+import * as invite from "./invite.js";
 
 let dialog = null;
 let kind = "task";
@@ -10,7 +13,7 @@ let draft = {};
 
 export function open(initialKind = "task", preset = {}) {
   kind = initialKind;
-  draft = { day: D.startOfDay(), priority: 0, tone: 0, ...preset };
+  draft = { day: D.startOfDay(), priority: 0, tone: 0, ...sessionDefaults(), ...preset };
   if (!dialog) create();
   render();
   dialog.showModal();
@@ -40,6 +43,12 @@ function create() {
     render();
     dialog.querySelector("[name=dayInput]")?.focus();
   });
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.name === "guest" && e.target.value.trim()) {
+      e.preventDefault();
+      addGuest();
+    }
+  });
   dialog.addEventListener("pointerdown", (e) => { if (e.target === dialog) dialog.close(); });
 }
 
@@ -52,6 +61,7 @@ function render() {
         <h2 id="quick-heading" class="sr-only">Añadir</h2>
         <div class="segmented" role="radiogroup" aria-label="Qué añadir">
           <button type="button" role="radio" aria-checked="${kind === "task"}" data-action="kind" data-kind="task">Tarea</button>
+          <button type="button" role="radio" aria-checked="${kind === "session"}" data-action="kind" data-kind="session">Sesión</button>
           <button type="button" role="radio" aria-checked="${kind === "project"}" data-action="kind" data-kind="project">Proyecto</button>
         </div>
         <button type="button" class="icon-btn" data-action="close" aria-label="Cerrar">${icon("close")}</button>
@@ -81,7 +91,7 @@ function render() {
         </div>
       </div>
       ${assigneeRow(S.projectById(draft.project))}
-      <button class="btn btn-solid wide" value="add">Añadir tarea</button>` : `
+      <button class="btn btn-solid wide" value="add">Añadir tarea</button>` : kind === "session" ? sessionForm() : `
       <label class="sr-only" for="quick-title">Nombre del proyecto</label>
       <input id="quick-title" class="quick-title" name="title" placeholder="Nombre del proyecto. Ej.: Mudanza…" autocomplete="off" required maxlength="120" value="${esc(draft.title ?? "")}">
       <div class="quick-row">
@@ -113,6 +123,177 @@ function assigneeRow(project) {
       </div>`;
 }
 
+// MARK: Sesión
+
+/// La próxima hora en punto, 60 minutos, aviso 10 min antes; Meet si se puede.
+function sessionDefaults() {
+  const next = new Date(Date.now() + 3600000);
+  next.setMinutes(0, 0, 0);
+  return {
+    sessionDate: D.toInputDate(next.getTime()),
+    sessionTime: `${String(next.getHours()).padStart(2, "0")}:00`,
+    duration: 60, reminder: "10", guests: [], message: "", facetime: "",
+    video: google.isConfigured() ? "meet" : "facetime",
+  };
+}
+
+const VIDEOS = [["meet", "Meet"], ["facetime", "FaceTime"], ["none", "Sin video"]];
+
+function sessionForm() {
+  if (draft.video === "meet") google.loadScript().catch(() => {});
+  return `
+      <label class="sr-only" for="quick-title">Sesión</label>
+      <input id="quick-title" class="quick-title" name="title" placeholder="Sesión con… Ej.: Asesoría con Lucía" autocomplete="off" required maxlength="300" value="${esc(draft.title ?? "")}">
+      <div class="quick-row">
+        <label class="inline-field"><span>Día</span><input type="date" name="sessionDate" value="${esc(draft.sessionDate)}" required></label>
+        <label class="inline-field"><span>Hora</span><input type="time" name="sessionTime" value="${esc(draft.sessionTime)}" required></label>
+      </div>
+      <div class="quick-row">
+        <div class="chips" role="radiogroup" aria-label="Duración">
+          ${[30, 45, 60, 90].map((m) => `<button type="button" class="chip${draft.duration === m ? " is-on" : ""}" role="radio" aria-checked="${draft.duration === m}" data-action="duration" data-minutes="${m}">${m} min</button>`).join("")}
+        </div>
+        <label class="inline-field">${icon("bell", 16)}<span class="sr-only">Recordar</span>
+          <select name="reminder">
+            ${[["-1", "Sin aviso"], ["5", "5 min antes"], ["10", "10 min antes"], ["30", "30 min antes"], ["60", "1 h antes"]].map(([v, label]) => `<option value="${v}" ${draft.reminder === v ? "selected" : ""}>${label}</option>`).join("")}
+          </select>
+        </label>
+      </div>
+
+      <div class="quick-block">
+        <div class="quick-block-head">
+          <span class="quick-label">Video</span>
+          <div class="segmented compact" role="radiogroup" aria-label="Videollamada">
+            ${VIDEOS.map(([v, label]) => `<button type="button" role="radio" aria-checked="${draft.video === v}" data-action="video" data-video="${v}" ${v === "meet" && !google.isConfigured() ? "disabled" : ""}>${label}</button>`).join("")}
+          </div>
+        </div>
+        ${videoDetails()}
+      </div>
+
+      <div class="quick-block">
+        <div class="quick-block-head">
+          <span class="quick-label">Invitados</span>
+        </div>
+        ${draft.guests.length ? `<ul class="guest-chips" role="list">${draft.guests.map((g, i) => `
+          <li class="guest-chip"><span>${esc(g.name || g.email || g.phone)}</span><button type="button" data-action="guest-remove" data-index="${i}" aria-label="Quitar a ${esc(g.name || g.email || g.phone)}">${icon("close", 14)}</button></li>`).join("")}</ul>` : ""}
+        <div class="guest-add">
+          <label class="sr-only" for="quick-guest">Invitado</label>
+          <input id="quick-guest" name="guest" placeholder="Nombre y correo o teléfono" autocomplete="off" enterkeyhint="done" value="${esc(draft.guest ?? "")}">
+          <button type="button" class="btn btn-quiet btn-small" data-action="guest-add">Añadir</button>
+        </div>
+        ${draft.guests.length ? `
+        <label class="sr-only" for="quick-message">Mensaje para tus invitados</label>
+        <textarea id="quick-message" name="message" rows="2" placeholder="Mensaje para tus invitados (opcional)">${esc(draft.message)}</textarea>
+        <p class="quick-note">${draft.video === "meet"
+          ? "Google les manda la invitación por correo a quienes tienen correo. Al final te dejo el mensaje listo para WhatsApp."
+          : "Al final te dejo el mensaje con el día, la hora y el enlace, listo para WhatsApp o correo."}</p>` : ""}
+      </div>
+
+      <p class="quick-note">${draft.video === "meet"
+        ? "Se guarda en tu Google Calendar y en Punto."
+        : "Se guarda en Punto.: la ves aquí y en tu iPhone. Para que también salga en Calendario de Apple, prográmala desde el iPhone."}</p>
+      <button class="btn btn-solid wide" value="add" ${draft.saving ? "disabled" : ""}>${draft.saving ? "Programando…" : "Programar"}</button>`;
+}
+
+function videoDetails() {
+  if (draft.video === "meet") {
+    return google.isConnected()
+      ? `<p class="quick-note">Se crea con su enlace de Meet en el Google Calendar de <strong>${esc(google.email() ?? "tu cuenta")}</strong>. <button type="button" class="text-btn" data-action="google-connect">Cambiar cuenta</button></p>`
+      : `<p class="quick-note">Se crea en tu Google Calendar con su enlace de Meet. Al programar te pido entrar con Google. <button type="button" class="text-btn" data-action="google-connect">Conectar ahora</button></p>`;
+  }
+  if (draft.video === "facetime") {
+    return `
+        <label class="sr-only" for="quick-facetime">Enlace de FaceTime</label>
+        <input id="quick-facetime" class="quick-link" name="facetime" placeholder="Pega el enlace de FaceTime (opcional)" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(draft.facetime)}">
+        <p class="quick-note">El enlace solo lo crea FaceTime: en tu Mac o iPhone abre FaceTime › Crear enlace › Copiar, y pégalo aquí.${google.isConfigured() ? "" : " Meet se activa en la web con tu cuenta de Google (Ajustes › Cuentas)."}</p>`;
+  }
+  return `<p class="quick-note">Una junta sin videollamada.${google.isConfigured() ? "" : " Meet se activa en la web con tu cuenta de Google (Ajustes › Cuentas)."}</p>`;
+}
+
+/// «Lucía lucia@correo.com» o «Diego +52 55 1234 5678» → invitado.
+function guestFrom(text) {
+  const email = text.match(/[^\s<>]+@[^\s<>]+\.[^\s<>]+/)?.[0];
+  const phone = email ? null : text.match(/\+?\d[\d\s().-]{6,}\d/)?.[0];
+  if (!email && !phone) return null;
+  const name = text.replace(email ?? phone, "").replace(/[<>,;]/g, " ").trim().replace(/\s+/g, " ");
+  return { email: email ? email.toLowerCase() : "", name: name || null, phone: phone ? phone.replace(/[^\d+]/g, "") : null };
+}
+
+function addGuest() {
+  const input = dialog.querySelector("[name=guest]");
+  const text = input?.value.trim();
+  if (!text) return false;
+  const guest = guestFrom(text);
+  if (!guest) {
+    toast("Escribe un correo o un teléfono. Ej.: Lucía lucia@correo.com", { tone: "error" });
+    return false;
+  }
+  const key = guest.email || guest.phone;
+  if (!draft.guests.some((g) => (g.email || g.phone) === key)) draft.guests = [...draft.guests, guest];
+  draft.guest = "";
+  keepAndRender();
+  dialog.querySelector("[name=guest]")?.focus();
+  return true;
+}
+
+/// Enlace de FaceTime: solo uno de facetime.apple.com (o vacío).
+function faceTimeLink(text) {
+  const value = text.trim();
+  if (!value) return { link: null };
+  try {
+    const url = new URL(/^https?:\/\//.test(value) ? value : `https://${value}`);
+    if (url.hostname === "facetime.apple.com") return { link: url.href };
+  } catch {}
+  return { error: "Ese no es un enlace de FaceTime. Se ve así: facetime.apple.com/join#…" };
+}
+
+async function saveSession(form, title) {
+  addGuest();
+  const date = D.fromInputDate(form.elements.sessionDate.value);
+  const minute = D.fromInputTime(form.elements.sessionTime.value);
+  if (date == null || minute == null) return toast("Elige el día y la hora.", { tone: "error" });
+  const start = date + minute * 60000;
+  const end = start + draft.duration * 60000;
+  const reminderMinutes = Number(draft.reminder);
+  const guests = draft.guests;
+  const facetime = draft.video === "facetime" ? faceTimeLink(draft.facetime) : { link: null };
+  if (facetime.error) return toast(facetime.error, { tone: "error" });
+
+  // Google tiene que abrirse en este mismo clic, antes de cualquier espera.
+  const connecting = draft.video === "meet" && !google.isConnected() ? google.connect() : null;
+  draft.saving = true;
+  keepAndRender();
+  try {
+    await connecting;
+    let event;
+    if (draft.video === "meet") {
+      const created = await google.createSession({
+        title, notes: "", start, end, reminderMinutes,
+        emails: [...new Set(guests.map((g) => g.email).filter(Boolean))],
+      });
+      event = {
+        id: "g:" + created.id, title: created.title, start: created.start, end: created.end, source: "google",
+        meetURL: created.meetURL, htmlLink: created.htmlLink, attendees: created.attendees, guests, reminderMinutes,
+      };
+    } else {
+      event = { id: S.newID(), title, start, end, source: "local", meetURL: facetime.link, attendees: [], guests, reminderMinutes };
+    }
+    const saved = await S.addEvent(event).catch((error) => {
+      // Ya está en Google Calendar: avisarlo para no crearla dos veces.
+      if (draft.video === "meet") error.message = `Quedó en tu Google Calendar, pero no pude guardarla en Punto. (${error.message})`;
+      throw error;
+    });
+    const message = draft.message;
+    draft.saving = false;
+    dialog.close();
+    toast(`Sesión programada para ${D.isSameDay(start, Date.now()) ? "hoy" : D.shortDay(start)} a las ${D.time(start)}`);
+    if (guests.length) invite.open(saved, { message, emailedByGoogle: draft.video === "meet" });
+  } catch (error) {
+    draft.saving = false;
+    keepAndRender();
+    toast(error.message || "No se pudo programar la sesión.", { tone: "error" });
+  }
+}
+
 /// Vuelve a dibujar sin perder lo escrito ni el foco.
 function keepAndRender() {
   const focused = document.activeElement?.name;
@@ -131,6 +312,14 @@ function onClick(e) {
     case "day": keep(); draft.day = target.dataset.day ? Number(target.dataset.day) : null; break;
     case "priority": keep(); draft.priority = Number(target.dataset.priority); break;
     case "tone": keep(); draft.tone = Number(target.dataset.tone); break;
+    case "duration": keep(); draft.duration = Number(target.dataset.minutes); break;
+    case "video": keep(); draft.video = target.dataset.video; break;
+    case "guest-add": return addGuest();
+    case "guest-remove":
+      draft.guests = draft.guests.filter((_, i) => i !== Number(target.dataset.index));
+      return keepAndRender();
+    case "google-connect":
+      return google.connect().then(() => keepAndRender(), (error) => toast(error.message, { tone: "error" }));
     default: return;
   }
   render();
@@ -142,6 +331,7 @@ async function onSubmit(e) {
   const form = e.target;
   const title = form.elements.title.value.trim();
   if (!title) return;
+  if (kind === "session") return draft.saving ? undefined : saveSession(form, title);
   if (kind === "task") {
     const picked = D.fromInputDate(form.elements.dayInput.value);
     const day = picked ?? draft.day;

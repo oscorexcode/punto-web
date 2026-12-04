@@ -687,6 +687,35 @@ dialog.quick { margin: 14vh auto auto; }
 .quick-title:focus { border-bottom-color: var(--ink); }
 .quick-title::placeholder { color: var(--ink-3); }
 .quick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+dialog.quick .quick-inner { max-height: calc(100dvh - 14vh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* Sesión: video e invitados. */
+.quick-block { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.quick-block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.quick-label { font-size: 14px; color: var(--ink-2); }
+.quick-note { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.quick-note strong { color: var(--ink); font-weight: 600; }
+.quick-note .text-btn { min-height: 0; padding: 0; margin-left: 4px; font-size: 13px; vertical-align: baseline; }
+.quick-link, .guest-add input { width: 100%; }
+.guest-add { display: flex; gap: 8px; }
+.guest-add input { flex: 1; min-width: 0; }
+dialog.quick textarea {
+  width: 100%; padding: 10px 12px; resize: vertical;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  color: var(--ink); font: inherit; font-size: 15px;
+}
+.guest-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.guest-chip {
+  display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; min-height: 32px;
+  border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); font-size: 14px;
+}
+.guest-chip button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--ink-2); }
+.guest-chip button:hover { color: var(--ink); }
+.segmented button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Invitar después de programar. */
+.invite-preview { white-space: pre-line; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.invite-links { display: flex; gap: 6px; flex: none; }
 
 /* MARK: Buscar */
 

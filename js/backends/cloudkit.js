@@ -125,6 +125,19 @@ export function taskFrom(r) {
   };
 }
 
+/// Invitados: la app los guarda como JSON dentro de un campo de bytes.
+function jsonBytes(value) {
+  if (!value) return [];
+  try {
+    const list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value), (c) => c.charCodeAt(0))));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+const bytes = (value) => ({ value: btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))), type: "BYTES" });
+
 function eventFrom(r) {
   return {
     ...base(r),
@@ -135,6 +148,9 @@ function eventFrom(r) {
     location: field(r, "location") ?? null,
     notes: field(r, "notes") ?? null,
     meetURL: field(r, "meetURL") ?? null,
+    htmlLink: field(r, "htmlLink") ?? null,
+    guests: jsonBytes(field(r, "guests")),
+    attendees: jsonBytes(field(r, "attendees")),
     source: field(r, "source") ?? "local",
     /// Minutos antes para avisar. `null` = lo que diga Ajustes; -1 = sin aviso.
     reminderMinutes: field(r, "reminderMinutes") ?? null,
@@ -355,6 +371,19 @@ export function cloudkitBackend(container) {
       return projectFrom(await create(container, "CD_Project", fields));
     },
     removeTask: (task) => remove(container, task),
+    /// Una sesión o evento hecho en la web. Va a tu archivo, como en la app (`SharedStore.insertEvents`).
+    async createEvent(event) {
+      const fields = {
+        CD_id: text(event.id), CD_title: text(event.title), CD_start: time(event.start), CD_end: time(event.end),
+        CD_isAllDay: int(0), CD_source: text(event.source), CD_updatedAt: time(Date.now()),
+        CD_attendees: bytes(event.attendees ?? []), CD_guests: bytes(event.guests ?? []),
+      };
+      if (event.notes) fields.CD_notes = text(event.notes);
+      if (event.meetURL) fields.CD_meetURL = text(event.meetURL);
+      if (event.htmlLink) fields.CD_htmlLink = text(event.htmlLink);
+      if (event.reminderMinutes != null) fields.CD_reminderMinutes = int(event.reminderMinutes);
+      return eventFrom(await create(container, "CD_CalendarEvent", fields));
+    },
     /// Borra el proyecto y sus tareas, o solo el proyecto y deja sus tareas sueltas.
     async removeProject(project, tasks, { keepTasks }) {
       if (keepTasks) {

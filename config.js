@@ -17,6 +17,14 @@ export const config = {
   // TestFlight y App Store usan "production". Lo que corres desde Xcode, "development".
   environment: "production",
 
+  // Sesiones con Meet desde la web. Google Cloud Console → el proyecto de Punto →
+  // Clientes → Crear cliente → «Aplicación web», con orígenes autorizados
+  // https://oscorexcode.github.io y http://127.0.0.1:8080. Pega aquí su ID de
+  // cliente (no es secreto). Vacío: la web solo ofrece FaceTime y Sin video.
+  google: {
+    clientId: "",
+  },
+
   // Supabase → tu proyecto → Project Settings → API Keys.
   supabase: {
     url: "",
