@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Punto.</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">Punto<span class="dot">.</span></div>
+    <nav class="tabs" hidden>
+      <button data-tab="hoy" class="tab is-on">Hoy</button>
+      <button data-tab="proyectos" class="tab">Proyectos</button>
+    </nav>
+    <div class="account">
+      <span class="who"></span>
+      <button class="refresh" data-action="refresh" hidden title="Actualizar">Actualizar</button>
+      <div id="apple-sign-out-button"></div>
+    </div>
+  </header>
+
+  <section class="signin" hidden>
+    <h1>Lo que tienes en Punto, también aquí.</h1>
+    <p>Entra con el mismo Apple ID que usas en tu iPhone.</p>
+    <div id="apple-sign-in-button"></div>
+  </section>
+
+  <p class="notice" hidden></p>
+  <main id="app"></main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
