@@ -13,6 +13,7 @@ export const state = {
   tasks: [],
   projects: [],
   events: [],
+  templates: [],
   loaded: false,
   syncing: false,
   lastSync: null,
@@ -33,6 +34,7 @@ export async function load() {
     state.tasks = data.tasks;
     state.projects = data.projects;
     state.events = data.events;
+    state.templates = data.templates ?? [];
     link();
     state.loaded = true;
     state.lastSync = Date.now();
@@ -279,6 +281,20 @@ export async function deleteTask(task) {
     await state.backend.removeTask(task);
   } catch (error) {
     state.tasks.splice(index, 0, task);
+    changed();
+    failed(error);
+  }
+}
+
+export async function deleteTemplate(template) {
+  const index = state.templates.indexOf(template);
+  if (index < 0 || !state.backend.removeTemplate) return;
+  state.templates.splice(index, 1);
+  changed();
+  try {
+    await state.backend.removeTemplate(template);
+  } catch (error) {
+    state.templates.splice(index, 0, template);
     changed();
     failed(error);
   }

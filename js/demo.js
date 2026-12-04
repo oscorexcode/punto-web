@@ -62,6 +62,10 @@ function event(title, offset, start, end, extra = {}) {
   });
 }
 
+function template(name, content) {
+  return record("ProjectTemplate", { CD_name: s(name), CD_createdAt: t(day(-10) + serial * 1000), CD_contentRaw: s(JSON.stringify(content)) });
+}
+
 function seed() {
   const web = project("Lanzamiento web", 0, 9, {
     notes: "Portada, precios y blog listos antes de la campaña de enero.",
@@ -92,6 +96,8 @@ function seed() {
     event("Clase de yoga", 1, 450, 510, { location: "Estudio Roma" }),
     event("Entrevista de podcast", 2, 1020, 1080, { meet: "https://zoom.us/j/123" }),
     event("Cumpleaños de mamá", 5, 0, 1440, { allDay: true, source: "local" }),
+    template("Lanzamiento de curso", { days: 30, tone: 2, tasks: ["Temario", "Grabar videos", "Abrir inscripciones", "Correo de bienvenida", "Encuesta final"].map((title) => ({ title })) }),
+    template("Mudanza", { tasks: ["Cotizar", "Empacar", "Cambiar domicilio"].map((title) => ({ title })), links: [{ title: "Lista", url: "https://example.com" }] }),
   ];
   const team = project("Boda Sofía y Diego", 1, 21, {}, SHARED);
   const shared = [

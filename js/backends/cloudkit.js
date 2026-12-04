@@ -79,12 +79,15 @@ function toModels(records) {
   const projects = [];
   const tasks = [];
   const events = [];
+  const templates = [];
   for (const r of records) {
     if (r.recordType === "CD_Project") projects.push(projectFrom(r));
     else if (r.recordType === "CD_TaskItem") tasks.push(taskFrom(r));
     else if (r.recordType === "CD_CalendarEvent") events.push(eventFrom(r));
+    else if (r.recordType === "CD_ProjectTemplate") templates.push(templateFrom(r));
   }
-  return { projects, tasks, events: dedupeEvents(events) };
+  templates.sort((a, b) => a.createdAt - b.createdAt);
+  return { projects, tasks, events: dedupeEvents(events), templates };
 }
 
 export function projectFrom(r) {
@@ -133,6 +136,18 @@ function eventFrom(r) {
     notes: field(r, "notes") ?? null,
     meetURL: field(r, "meetURL") ?? null,
     source: field(r, "source") ?? "local",
+    /// Minutos antes para avisar. `null` = lo que diga Ajustes; -1 = sin aviso.
+    reminderMinutes: field(r, "reminderMinutes") ?? null,
+  };
+}
+
+/// Plantilla de proyecto (se guardan desde la app de iPhone).
+function templateFrom(r) {
+  return {
+    ...base(r),
+    name: field(r, "name") ?? "",
+    createdAt: field(r, "createdAt") ?? 0,
+    content: json(field(r, "contentRaw"), {}),
   };
 }
 
@@ -276,6 +291,7 @@ export function cloudkitBackend(container) {
       return projectFrom(await create(container, "CD_Project", fields));
     },
     removeTask: (task) => remove(container, task),
+    removeTemplate: (template) => remove(container, template),
     isConflict: (error) => error.code === "CONFLICT",
   };
 }

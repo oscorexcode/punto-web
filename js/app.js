@@ -4,6 +4,8 @@
 import { config } from "../config.js";
 import * as D from "./dates.js";
 import { cloudkitBackend } from "./backends/cloudkit.js";
+import * as notify from "./notify.js";
+import * as prefs from "./prefs.js";
 import * as S from "./store.js";
 import { icon, reducedMotion, toast } from "./ui.js";
 import * as editor from "./views/editor.js";
@@ -12,6 +14,7 @@ import * as month from "./views/month.js";
 import * as projects from "./views/projects.js";
 import * as quick from "./views/quickadd.js";
 import * as search from "./views/search.js";
+import * as settings from "./views/settings.js";
 import * as today from "./views/today.js";
 import * as week from "./views/week.js";
 
@@ -23,6 +26,8 @@ const $ = (s) => document.querySelector(s);
 const viewEl = $("#view");
 let lastRoute = null;
 let auth = null;
+let account = { name: "", label: "" };
+prefs.applyTheme();
 
 // Íconos de la barra (el HTML solo dice cuál va en cada lugar).
 for (const el of document.querySelectorAll("[data-icon]")) el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon, Number(el.dataset.size) || 22));
@@ -53,7 +58,7 @@ async function boot() {
       apiTokenAuth: {
         apiToken: config.apiToken,
         persist: true,
-        signInButton: { id: "apple-sign-in-button", theme: matchMedia("(prefers-color-scheme: dark)").matches ? "white" : "black" },
+        signInButton: { id: "apple-sign-in-button", theme: prefs.isDark() ? "white" : "black" },
         signOutButton: { id: "apple-sign-out-button", theme: "white-with-outline" },
       },
     }],
@@ -112,9 +117,10 @@ function showSignIn({ note = "", providers = false } = {}) {
 
 function signedIn({ id, name, label }) {
   S.state.me = id;
-  S.state.userName = name;
+  account = { name, label };
+  S.state.userName = prefs.fullName() || name;
   document.body.dataset.state = "app";
-  $(".account-name").textContent = name || "Tu cuenta";
+  $(".account-name").textContent = S.state.userName || "Tu cuenta";
   $(".account-env").textContent = label;
   $(".sign-out").hidden = !auth || demo;
   route();
@@ -154,6 +160,30 @@ document.querySelector(".signin-providers").addEventListener("click", async (e) 
   } catch (error) {
     button.removeAttribute("aria-busy");
     toast(error.message, { tone: "error" });
+  }
+});
+
+// Ajustes: lo que la hoja necesita saber de aquí.
+settings.configure({
+  account: () => account,
+  canInstall: () => !!installPrompt,
+  install: () => installPrompt?.prompt(),
+  // iCloud se cierra con su propio botón (lo dibuja CloudKit JS en la barra).
+  canSignOut: () => !demo && (!!auth || !!$("#apple-sign-out-button")?.firstElementChild),
+  signOut: () => {
+    if (auth) return auth.signOut();
+    const button = $("#apple-sign-out-button");
+    (button.querySelector("a, button, [role='button']") ?? button.firstElementChild)?.click();
+  },
+});
+
+prefs.bus.addEventListener("change", ({ detail }) => {
+  if (detail === "theme") prefs.applyTheme();
+  if (detail === "eventLead") notify.schedule();
+  if (detail === "firstName" || detail === "lastName") {
+    S.state.userName = prefs.fullName() || account.name;
+    $(".account-name").textContent = S.state.userName || "Tu cuenta";
+    render();
   }
 });
 
@@ -244,9 +274,13 @@ function findByKey(key) {
 window.addEventListener("hashchange", route);
 // SEMANA cambia de franjas a columnas según el ancho.
 week.wide.addEventListener("change", () => { if (parseRoute().tab === "semana") render(); });
+let notifyTimer;
 S.bus.addEventListener("change", () => {
   render();
   editor.refresh();
+  settings.refresh();
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => notify.schedule(), 800);
 });
 S.bus.addEventListener("error", (e) => report(e.error));
 
@@ -281,6 +315,7 @@ document.addEventListener("click", (e) => {
     case "add": return quick.open(parseRoute().tab === "proyectos" ? "project" : "task");
     case "new-project": return quick.open("project");
     case "search": return search.open();
+    case "settings": return settings.open();
     case "refresh": return S.load();
     case "sign-out": return auth?.signOut();
     case "go-week-day": {
@@ -409,6 +444,7 @@ document.addEventListener("keydown", (e) => {
     case "1": case "2": case "3": case "4": location.hash = "#/" + TABS[Number(e.key) - 1]; break;
     case "n": quick.open(tab === "proyectos" ? "project" : "task"); break;
     case "/": search.open(); break;
+    case ",": settings.open(); break;
     case "ArrowLeft": case "ArrowRight": {
       const step = e.key === "ArrowLeft" ? -1 : 1;
       if (tab === "semana") week.move(step);

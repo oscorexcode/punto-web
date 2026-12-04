@@ -28,13 +28,17 @@ Publicada en **https://oscorexcode.github.io/punto-web/** (GitHub Pages, rama
 - **Añadir (+ o N)**: una tarea o un proyecto.
 - **Buscar (⌘K o /)**: tareas, proyectos y eventos.
 - **Modo enfoque**: rondas de 15, 25 o 50 minutos con descansos de 5.
+- **Ajustes (engrane o `,`)**: tu nombre, tema claro u oscuro, avisos del
+  navegador, minutos de enfoque, respaldo y cerrar sesión, plantillas y atajos.
+  Se guardan en este navegador (los del iPhone viven en un iCloud que la web
+  no puede leer).
 
 **En Android** (y en Chrome o Edge de computadora) se instala como app: botón
 *Instalar* en la barra, o menú del navegador → *Agregar a la pantalla
 principal*. Abre aunque no haya internet (sin datos nuevos, claro).
 
 Atajos: `1`–`4` cambian de sección, `N` añade, `/` o `⌘K` busca, `←` `→`
-mueven la semana o el mes y `T` vuelve a hoy.
+mueven la semana o el mes, `T` vuelve a hoy y `,` abre Ajustes.
 
 ## Estructura
 
@@ -48,6 +52,8 @@ js/backends/cloudkit.js   iCloud: leer zonas, guardar y borrar registros CD_*
 js/backends/supabase.js   Supabase: cuentas de Google/Apple y las tablas
 js/backends/supabase-demo.js   un Supabase de mentira para ?demo&backend=supabase
 js/store.js         estado y reglas (las mismas que DayItems en la app)
+js/prefs.js         ajustes de este navegador y el tema claro u oscuro
+js/notify.js        avisos de tareas y juntas mientras la página está abierta
 js/dates.js         fechas en español de México, semana ISO que empieza en lunes
 js/ui.js            íconos, puntos de avance, avisos, confirmaciones
 js/demo.js          un contenedor de mentira para ?demo
@@ -93,7 +99,9 @@ desde Xcode, usa `"development"` y crea el token en ese entorno.
 ## Límites
 
 - Los eventos del calendario solo se leen; se editan en el iPhone.
-- No hay recordatorios ni notificaciones en la web.
+- Los avisos solo llegan mientras Punto. está abierto en alguna pestaña, y el
+  resumen del domingo solo llega al iPhone.
+- El aviso de cada tarea se pone en el iPhone; la web lo respeta.
 - El modo enfoque vive en este navegador; no se sincroniza con el iPhone.
 - Los proyectos no se borran desde la web.
 - Las notas muy largas (que Core Data manda como archivo aparte) se ven vacías.

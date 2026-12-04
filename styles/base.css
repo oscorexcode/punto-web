@@ -48,8 +48,8 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Oscuro: lo pone el script del <head> (lo que elegiste en Ajustes o, si no, el del sistema). */
+:root[data-theme="dark"] {
     --bg: #1C1C1C;
     --surface: #262626;
     --ink: #ECE7DF;
@@ -71,7 +71,6 @@
     --tone-2: #4A4743; --tone-2-ink: #ECE7DF;
     --tone-3: #2E2E2E; --tone-3-ink: #ECE7DF;
     color-scheme: dark;
-  }
 }
 
 /* MARK: Base */
