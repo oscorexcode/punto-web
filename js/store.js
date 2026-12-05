@@ -77,13 +77,39 @@ export const taskById = (id) => state.tasks.find((t) => t.recordName === id) ?? 
 
 // MARK: Qué hay en un día (mismas reglas que la app)
 
-/// En un proyecto compartido solo cuenta lo que te asignaron; lo que no tiene a
-/// nadie, solo para el dueño.
+/// En un proyecto compartido solo cuenta lo que te asignaron (aunque sea con más
+/// personas); lo que no tiene a nadie, solo para el dueño.
 export function isForMe(task) {
   const project = task.project;
   if (!project?.isShared) return true;
-  if (task.assigneeID) return task.assigneeID === state.me;
+  const people = assigneesOf(task);
+  if (people.length) return people.some((p) => p.id === state.me);
   return !project.ownerID || project.ownerID === state.me;
+}
+
+/// Todas las personas asignadas, en orden, como en la app: la primera va en
+/// `assigneeID`/`assigneeName` y las demás en `otherAssigneesRaw` (JSON).
+/// Sin `assigneeID` no hay nadie.
+export function assigneesOf(task) {
+  if (!task.assigneeID) return [];
+  const list = [{ id: task.assigneeID, name: task.assigneeName ?? null }];
+  let others = [];
+  try { others = task.otherAssigneesRaw ? JSON.parse(task.otherAssigneesRaw) : []; } catch { others = []; }
+  for (const o of Array.isArray(others) ? others : []) {
+    if (o?.id && !list.some((p) => p.id === o.id)) list.push({ id: o.id, name: o.name ?? null });
+  }
+  return list;
+}
+
+/// Los campos que guardan esa lista. `otherAssigneesRaw` solo va si hay más de una
+/// persona o si antes las había (así no se toca el campo nuevo cuando no hace falta).
+export function assigneesPatch(list, task = null) {
+  const seen = new Set();
+  const people = list.filter((p) => p?.id && !seen.has(p.id) && seen.add(p.id));
+  const rest = people.slice(1).map((p) => (p.name == null ? { id: p.id } : { id: p.id, name: p.name }));
+  const patch = { assigneeID: people[0]?.id ?? null, assigneeName: people[0]?.name ?? null };
+  if (rest.length || task?.otherAssigneesRaw) patch.otherAssigneesRaw = rest.length ? JSON.stringify(rest) : "";
+  return patch;
 }
 
 export function eventsOn(day) {
@@ -454,7 +480,7 @@ export async function toggleTask(task) {
     await addTask({
       title: task.title, day: nextDay, project: task.project, notes: task.notes,
       minuteOfDay: task.minuteOfDay, repeatRaw: task.repeatRaw, priority: task.priority,
-      assigneeID: task.assigneeID, assigneeName: task.assigneeName,
+      assigneeID: task.assigneeID, assigneeName: task.assigneeName, otherAssigneesRaw: task.otherAssigneesRaw ?? "",
       subtasks: task.subtasks.map((s) => ({ id: newID(), title: s.title, isDone: false })),
     });
   } else {
@@ -482,9 +508,12 @@ export async function addTask(input) {
     projectRef: project?.recordName ?? null, minuteOfDay: input.minuteOfDay ?? null, reminderOffset: null,
     repeatRaw: input.repeatRaw ?? "", priority: input.priority ?? 0, subtasks: input.subtasks ?? [],
     // En un proyecto compartido va contigo, si no se eligió a nadie más.
-    ...("assigneeID" in input
-      ? { assigneeID: input.assigneeID ?? null, assigneeName: input.assigneeName ?? null }
-      : { assigneeID: project?.isShared ? state.me : null, assigneeName: project?.isShared ? state.userName || null : null }),
+    otherAssigneesRaw: "",
+    ...("assignees" in input
+      ? assigneesPatch(input.assignees)
+      : "assigneeID" in input
+        ? { assigneeID: input.assigneeID ?? null, assigneeName: input.assigneeName ?? null, otherAssigneesRaw: input.otherAssigneesRaw ?? "" }
+        : { assigneeID: project?.isShared ? state.me : null, assigneeName: project?.isShared ? state.userName || null : null }),
     recordType: "CD_TaskItem", recordName: "pendiente-" + newID(), scope: project?.scope ?? "private",
     zoneID: project?.zoneID, project, pending: true,
   };
@@ -606,15 +635,26 @@ export function assignable(project) {
 function memberName(m) {
   if (m.isMe) return state.userName || m.name;
   if (m.name !== m.email && m.name !== m.phone) return m.name;
-  const known = state.tasks.find((t) => t.assigneeID === m.assignID && t.assigneeName)?.assigneeName;
-  return known || m.name;
+  for (const t of state.tasks) {
+    const known = assigneesOf(t).find((p) => p.id === m.assignID && p.name)?.name;
+    if (known) return known;
+  }
+  return m.name;
 }
 
-/// Asigna la tarea a una persona del proyecto (o a nadie, con `null`).
-export function assignTask(task, assignID) {
-  if (!assignID) return updateTask(task, { assigneeID: null, assigneeName: null });
-  const member = assignable(task.project).find((m) => m.assignID === assignID);
-  return updateTask(task, { assigneeID: assignID, assigneeName: member?.name ?? task.assigneeName ?? null });
+/// Quita a todas las personas de la tarea.
+export function unassignTask(task) {
+  return updateTask(task, assigneesPatch([], task));
+}
+
+/// Agrega o quita a una persona de la tarea; las demás se quedan como estaban.
+export function setAssigned(task, assignID, on) {
+  const people = assigneesOf(task).filter((p) => p.id !== assignID);
+  if (on) {
+    const member = assignable(task.project).find((m) => m.assignID === assignID);
+    people.push({ id: assignID, name: member?.name ?? null });
+  }
+  return updateTask(task, assigneesPatch(people, task));
 }
 
 // MARK: Sesiones y eventos

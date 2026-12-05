@@ -93,7 +93,10 @@
   font: 700 8.5px/1 var(--text); font-style: normal; letter-spacing: .02em;
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
-.assignee.is-me i { background: var(--inverted); color: var(--on-inverted); }
+.assignee.is-me i, .assignee.is-group i.is-me { background: var(--inverted); color: var(--on-inverted); }
+/* Varias personas: sus iniciales juntas (el fondo de las columnas es translúcido,
+   así que no se enciman). */
+.assignee.is-group { gap: 2px; }
 
 /* MARK: Eventos y entregas */
 
@@ -744,6 +747,11 @@ dialog.sheet[open] { animation: slide .32s var(--ease-out); }
 .field-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .field-control small { font-size: 13px; color: var(--ink-2); flex-basis: 100%; }
 .field select { max-width: 100%; }
+.assignees { gap: 6px 14px; }
+.assignee-choice { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink); cursor: pointer; }
+.assignee-choice input { width: 18px; height: 18px; accent-color: var(--ink); }
+.assignees-clear { font-size: 13px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.assignees-clear:hover { color: var(--ink); }
 .field .segmented button { padding: 0 10px; font-size: 13px; }
 
 .subtasks .caption { margin-bottom: 6px; }

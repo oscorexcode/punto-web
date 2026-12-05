@@ -125,6 +125,7 @@ export function taskFrom(r) {
     repeatRaw: field(r, "repeatRaw") ?? "",
     assigneeID: field(r, "assigneeID") ?? null,
     assigneeName: field(r, "assigneeName") ?? null,
+    otherAssigneesRaw: field(r, "otherAssigneesRaw") ?? "",
     priority: field(r, "priority") ?? 0,
     subtasks: json(field(r, "subtasksRaw"), []),
   };
@@ -351,6 +352,7 @@ function taskFields(patch) {
       case "subtasks": f.CD_subtasksRaw = text(value.length ? JSON.stringify(value) : ""); break;
       case "projectRef": f.CD_project = value == null ? none("STRING") : text(value); break;
       case "assigneeID": case "assigneeName": f["CD_" + key] = value == null ? none("STRING") : text(value); break;
+      case "otherAssigneesRaw": f.CD_otherAssigneesRaw = text(value ?? ""); break;
     }
   }
   return f;
@@ -386,6 +388,7 @@ export function cloudkitBackend(container) {
       if (task.project) fields.CD_project = text(task.project.recordName);
       if (task.assigneeID) fields.CD_assigneeID = text(task.assigneeID);
       if (task.assigneeName) fields.CD_assigneeName = text(task.assigneeName);
+      if (task.otherAssigneesRaw) fields.CD_otherAssigneesRaw = text(task.otherAssigneesRaw);
       const place = task.project ? { scope: task.project.scope, zoneID: task.project.zoneID } : {};
       const saved = await create(container, "CD_TaskItem", fields, place);
       return { recordName: saved.recordName, recordType: "CD_TaskItem", changeTag: saved.recordChangeTag, zoneID: saved.zoneID, scope: saved.scope };

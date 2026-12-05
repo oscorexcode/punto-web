@@ -13,7 +13,7 @@ export function taskRow(task, { day = Date.now(), hideProject = false, tools = t
     : S.taskDetail(task, day, { hideProject });
   if (compact) tools = false;
   // En el tablero de un proyecto compartido: a quién le toca.
-  const who = hideProject && task.project?.isShared && task.assigneeID ? assignee(task) : "";
+  const who = hideProject && task.project?.isShared && task.assigneeID ? assignees(task) : "";
   const label = task.isDone ? `Desmarcar «${task.title}»` : `Marcar «${task.title}» como hecha`;
   const id = esc(task.recordName);
   // En el tablero del proyecto la columna ya dice «En curso».
@@ -34,14 +34,26 @@ export function taskRow(task, { day = Date.now(), hideProject = false, tools = t
     </li>`;
 }
 
-/// «(IM) Itzel», «(OM) Tú» o «(A) Ana · pendiente» si aún no acepta.
-function assignee(task) {
-  const isMe = task.assigneeID === S.state.me;
-  const full = (isMe && S.state.userName) || task.assigneeName || "Otra persona";
-  const words = full.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
-  const initials = ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? "")).toUpperCase();
-  const pending = task.assigneeID.startsWith("invitado:");
-  return `<span class="assignee${isMe ? " is-me" : ""}" title="Asignada a ${esc(full)}"><i aria-hidden="true">${esc(initials)}</i>${isMe ? "Tú" : esc(words[0] ?? full)}${pending ? " (pendiente)" : ""}</span>`;
+/// Una persona: «(IM) Itzel», «(OM) Tú» o «(A) Ana (pendiente)» si aún no acepta.
+/// Varias: sus iniciales encimadas (hasta 3 y luego «+N»).
+function assignees(task) {
+  const people = S.assigneesOf(task).map((p) => {
+    const isMe = p.id === S.state.me;
+    const full = (isMe && S.state.userName) || p.name || "Otra persona";
+    const words = full.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+    const initials = ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? "")).toUpperCase();
+    return { isMe, full, first: isMe ? "Tú" : words[0] ?? full, initials, pending: p.id.startsWith("invitado:") };
+  });
+  if (people.length === 1) {
+    const [p] = people;
+    return `<span class="assignee${p.isMe ? " is-me" : ""}" title="Asignada a ${esc(p.full)}"><i aria-hidden="true">${esc(p.initials)}</i>${esc(p.first)}${p.pending ? " (pendiente)" : ""}</span>`;
+  }
+  const names = people.map((p) => (p.isMe ? "Tú" : p.full));
+  const label = `Asignada a ${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+  const shown = people.slice(0, 3);
+  const extra = people.length - shown.length;
+  return `<span class="assignee is-group" title="${esc(label)}" aria-label="${esc(label)}">${shown
+    .map((p) => `<i class="${p.isMe ? "is-me" : ""}" aria-hidden="true">${esc(p.initials)}</i>`).join("")}${extra > 0 ? `<i aria-hidden="true">+${extra}</i>` : ""}</span>`;
 }
 
 export function taskList(tasks, options) {

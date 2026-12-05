@@ -40,7 +40,7 @@ function project(name, tone, due, extra = {}, zone) {
 }
 
 function task(title, extra = {}, zone) {
-  const { project: p, day: d, minute, done, active, priority, repeat, subtasks, assignee, notes } = extra;
+  const { project: p, day: d, minute, done, active, priority, repeat, subtasks, assignee, others, notes } = extra;
   return record("TaskItem", {
     CD_title: s(title), CD_notes: s(notes ?? ""), CD_isDone: i(done ? 1 : 0), CD_isActive: i(active ? 1 : 0),
     CD_createdAt: t(day(-5) + serial * 1000), CD_repeatRaw: s(repeat ?? ""), CD_priority: i(priority ?? 0),
@@ -50,6 +50,8 @@ function task(title, extra = {}, zone) {
     ...(p ? { CD_project: s(p.recordName) } : {}),
     ...(done ? { CD_completedAt: t(Date.now() - 3600000) } : {}),
     ...(assignee ? { CD_assigneeID: s(assignee[0]), CD_assigneeName: s(assignee[1]) } : {}),
+    // Las demás personas asignadas, como las guarda la app.
+    ...(others ? { CD_otherAssigneesRaw: s(JSON.stringify(others.map(([id, name]) => ({ id, name })))) } : {}),
   }, zone);
 }
 
@@ -117,6 +119,7 @@ function seed() {
     task("Cotizar flores", { project: team, active: true, assignee: ["_ana", "Ana"] }, SHARED),
     task("Música de la fiesta", { project: team, assignee: ["_ana", "Ana"] }, SHARED),
     task("Elegir el pastel", { project: team, assignee: ["invitado:5512345678", "Diego"] }, SHARED),
+    task("Ensayo de la ceremonia", { project: team, day: 3, assignee: [ME, "Tú"], others: [["_ana", "Ana"], ["invitado:5512345678", "Diego"]] }, SHARED),
     // La invitación del proyecto, como la guarda iCloud (no es un registro de Core Data).
     {
       recordType: "cloudkit.share", recordName: "cloudkit.zoneshare", zoneID: SHARED, shortGUID: "0DEMOshare1234",

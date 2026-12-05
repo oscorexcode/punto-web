@@ -165,25 +165,27 @@ function render() {
     </div>`;
 }
 
-/// «Asignada a»: nadie o alguien del proyecto (aunque aún no acepte), como en la app.
+/// «Asignada a»: una o varias personas del proyecto (aunque aún no acepten), como en la app.
 function assigneeField(task) {
   const loaded = !!S.state.members[task.project.recordName];
   if (!loaded) S.loadMembers(task.project);
-  const people = S.assignable(task.project);
-  const known = !task.assigneeID || people.some((m) => m.assignID === task.assigneeID);
-  const current = task.assigneeID === S.state.me ? "Tú" : task.assigneeName || "Otra persona";
+  const chosen = S.assigneesOf(task);
+  const people = S.assignable(task.project).map((m) => ({ id: m.assignID, label: m.label }));
+  // Si alguien ya no está en el proyecto, se sigue viendo su nombre.
+  for (const p of chosen) {
+    if (!people.some((m) => m.id === p.id)) people.unshift({ id: p.id, label: p.id === S.state.me ? "Tú" : p.name || "Otra persona" });
+  }
+  const pending = chosen.some((p) => p.id.startsWith("invitado:"));
   return `
-        <label class="field">
-          <span class="field-label">Asignada a</span>
-          <span class="field-control">
-            <select name="assignee" ${loaded ? "" : "disabled"}>
-              <option value="">Nadie</option>
-              ${known ? "" : `<option value="${esc(task.assigneeID)}" selected>${esc(current)}</option>`}
-              ${people.map((m) => `<option value="${esc(m.assignID)}" ${m.assignID === task.assigneeID ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
-            </select>
-            ${loaded ? (task.assigneeID?.startsWith("invitado:") ? `<small>Le aparecerá en su Hoy en cuanto acepte la invitación.</small>` : "") : `<small>Trayendo a las personas del proyecto…</small>`}
+        <div class="field" role="group" aria-labelledby="assignees-label">
+          <span class="field-label" id="assignees-label">Asignada a</span>
+          <span class="field-control assignees">
+            ${people.map((m) => `
+            <label class="assignee-choice"><input type="checkbox" name="assignee" value="${esc(m.id)}" ${chosen.some((p) => p.id === m.id) ? "checked" : ""} ${loaded ? "" : "disabled"}>${esc(m.label)}</label>`).join("")}
+            ${chosen.length ? `<button type="button" class="assignees-clear" data-action="unassign">Quitar a todos</button>` : ""}
+            ${loaded ? (pending ? `<small>Le aparecerá en su Hoy en cuanto acepte la invitación.</small>` : "") : `<small>Trayendo a las personas del proyecto…</small>`}
           </span>
-        </label>`;
+        </div>`;
 }
 
 function onClick(e) {
@@ -199,6 +201,7 @@ function onClick(e) {
     }
     case "clear-time": return S.updateTask(task, { minuteOfDay: null });
     case "set-stage": return S.setStage(task, target.dataset.stage);
+    case "unassign": return S.unassignTask(task);
     case "set-priority": return S.updateTask(task, { priority: Number(target.dataset.priority) });
     case "step-delete": return S.updateTask(task, { subtasks: task.subtasks.filter((s) => s.id !== target.dataset.step) });
     case "focus":
@@ -229,7 +232,7 @@ function onChange(e) {
     case "minuteOfDay": return S.updateTask(task, { minuteOfDay: D.fromInputTime(el.value) });
     case "repeatRaw": return S.updateTask(task, { repeatRaw: el.value });
     case "projectRef": return S.updateTask(task, { projectRef: el.value || null });
-    case "assignee": return S.assignTask(task, el.value || null);
+    case "assignee": return S.setAssigned(task, el.value, el.checked);
     case "step-toggle":
       return S.updateTask(task, { subtasks: task.subtasks.map((s) => (s.id === el.dataset.step ? { ...s, isDone: el.checked } : s)) });
   }
