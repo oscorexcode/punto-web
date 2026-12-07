@@ -27,6 +27,11 @@ export const RELEASES = [
         text: "Abre un proyecto y elige «Ocultar proyecto» para quitarlo de la vista sin borrarlo. Al final de Proyectos, «Mostrar ocultos» lo trae de vuelta.",
         target: '.pill-tab[data-tab="proyectos"]',
       },
+      {
+        title: "Tareas para varias personas",
+        text: "En un proyecto compartido, asigna una tarea a varias personas a la vez. Si estás entre ellas, la verás en Hoy y en Mes como tuya.",
+        target: '.pill-tab[data-tab="proyectos"]',
+      },
     ],
   },
 ];
