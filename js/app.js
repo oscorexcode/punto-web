@@ -15,6 +15,7 @@ import * as month from "./views/month.js";
 import * as people from "./views/people.js";
 import * as projects from "./views/projects.js";
 import * as quick from "./views/quickadd.js";
+import * as bell from "./bell.js";
 import * as search from "./views/search.js";
 import * as settings from "./views/settings.js";
 import * as today from "./views/today.js";
@@ -317,10 +318,23 @@ S.bus.addEventListener("change", () => {
   render();
   editor.refresh();
   settings.refresh();
+  bell.check();
+  bellBadge();
   clearTimeout(notifyTimer);
   notifyTimer = setTimeout(() => notify.schedule(), 800);
 });
 S.bus.addEventListener("error", (e) => report(e.error));
+
+// La campanita lleva punto si hay avisos que aún no ves.
+function bellBadge() {
+  const unread = bell.hasUnread();
+  for (const el of document.querySelectorAll("[data-action='bell']")) {
+    el.classList.toggle("has-unread", unread);
+    el.setAttribute("aria-label", unread ? "Avisos, hay nuevos" : "Avisos");
+  }
+}
+bell.bus.addEventListener("change", bellBadge);
+setInterval(bellBadge, 60000);
 
 // HOY cambia con la hora (avance del día, próxima junta).
 setInterval(() => {
@@ -358,6 +372,7 @@ document.addEventListener("click", (e) => {
     case "add": return parseRoute().tab === "proyectos" ? quick.open("project", groupPreset()) : quick.open("task");
     case "new-project": return quick.open("project", groupPreset());
     case "search": return search.open();
+    case "bell": return bell.open();
     case "settings": return settings.open();
     case "refresh": return S.load();
     case "go-week-day": {

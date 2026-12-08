@@ -72,6 +72,9 @@ function base(record) {
     changeTag: record.recordChangeTag,
     zoneID: record.zoneID,
     scope: record.scope,
+    // Quién lo creó y quién lo cambió por última vez (para la campanita).
+    createdBy: record.created?.userRecordName ?? null,
+    modifiedBy: record.modified?.userRecordName ?? null,
   };
 }
 

@@ -921,6 +921,58 @@ dialog.search { margin: 12vh auto auto; }
 .hit.is-done span { color: var(--ink-3); text-decoration: line-through; }
 .hit:hover, .hit:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); outline: none; }
 
+/* MARK: Campanita */
+
+/* El punto naranja (como el del logo) cuando hay avisos sin ver. */
+.bell-tool .icon { overflow: visible; }
+.bell-tool { position: relative; }
+.bell-tool.has-unread::after {
+  content: ""; position: absolute; top: 9px; left: calc(50% + 4px);
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg);
+}
+@media (max-width: 899px) { .bell-tool.has-unread::after { top: 10px; } }
+
+dialog.bell { margin: 12vh auto auto; }
+.bell-inner {
+  width: min(560px, calc(100vw - 24px));
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: 0 30px 80px -30px rgb(0 0 0 / .45);
+  overflow: hidden;
+}
+.bell-head {
+  display: flex; align-items: center; gap: 4px;
+  padding: 6px 10px 6px 20px; border-bottom: 1px solid var(--line);
+}
+.bell-head .caption { margin-right: auto; }
+.bell-clear { color: var(--ink-2); }
+.bell-close { font-weight: 600; }
+.bell-list { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 12px; }
+.bell-list .caption { padding: 14px 12px 4px; }
+.bell-empty { padding: 20px 12px 12px; color: var(--ink-3); font-size: 15px; line-height: 1.45; }
+.bell-row {
+  display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start;
+  width: 100%; padding: 10px 12px; border-radius: 12px; text-align: left;
+}
+button.bell-row:hover, button.bell-row:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); outline: none; }
+.bell-icon {
+  position: relative; display: grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg); color: var(--ink);
+}
+.bell-row.is-team .bell-icon { background: var(--inverted); color: var(--on-inverted); }
+.bell-icon.is-unread::after {
+  content: ""; position: absolute; top: -1px; right: -1px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 1.5px var(--surface);
+}
+.bell-text { display: grid; gap: 2px; min-width: 0; }
+.bell-line { display: flex; align-items: baseline; gap: 8px; }
+.bell-line strong { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-line time { flex: none; font-size: 13px; color: var(--ink-2); }
+.bell-text small { font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+
 /* MARK: Modo enfoque */
 
 .focus {
