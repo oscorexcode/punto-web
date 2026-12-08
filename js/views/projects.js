@@ -12,6 +12,7 @@ import { addField, taskRow, tone } from "./parts.js";
 export const view = {
   group: localStorage.getItem("punto.projects.group") || "all",
   showHidden: false,
+  showArchived: false,
   editing: null, // "new" | "rename" | null
 };
 
@@ -22,13 +23,16 @@ export function chooseGroup(key) {
 }
 
 export function render() {
-  const all = S.sortedProjects();
+  // Los archivados van aparte, al final (ver «Archivados» en el store).
+  const all = S.sortedProjects().filter((p) => !S.isArchived(p));
+  const archived = S.archivedProjects();
   const groups = S.groupsSorted();
   if (view.group !== "all" && view.group !== "none" && !S.groupByKey(view.group)) chooseGroup("all");
   const visible = all.filter((p) => !S.isHidden(p));
   const current = view.group === "all" ? null : view.group === "none" ? "none" : S.groupByKey(view.group);
   const inView = current ? visible.filter((p) => inGroup(p, current)) : visible;
   const hidden = S.hiddenProjects();
+  const any = all.length + archived.length;
   const active = inView.filter(S.isActiveProject).length;
   let cascade = 2;
 
@@ -42,7 +46,7 @@ export function render() {
       <header class="view-head" data-cascade="0">
         <div>
           <p class="caption">${current && current !== "none" ? esc(current.name) : current === "none" ? "Sin grupo" : "Proyectos"}</p>
-          <h1 class="display view-title">${all.length ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
+          <h1 class="display view-title">${any ? `${active} ${active === 1 ? "activo" : "activos"}` : "Nada aún"}</h1>
         </div>
         <button class="icon-btn" data-action="new-project" aria-label="Nuevo proyecto" title="Nuevo proyecto">${icon("plus")}</button>
       </header>
@@ -61,12 +65,17 @@ export function render() {
       <div class="empty-state" data-cascade="2">
         <p>${current ? `Este grupo está vacío. Para poner aquí un proyecto, ábrelo y en Grupo elige «${current === "none" ? "Sin grupo" : esc(current.name)}», o crea uno nuevo.` : "Todos tus proyectos están ocultos."}</p>
         ${current ? `<button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>` : ""}
+      </div>` : archived.length ? `
+      <div class="empty-state" data-cascade="2">
+        <p>No tienes proyectos activos. Los terminados o vencidos están abajo, en Archivados.</p>
+        <button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>
       </div>` : `
       <div class="empty-state" data-cascade="1">
         <p>Agrupa tus tareas en proyectos con fecha de entrega y mira su avance de un vistazo.</p>
         <button class="btn btn-solid" data-action="new-project">Nuevo proyecto</button>
       </div>`}
-      ${hidden.length ? hiddenSection(hidden, cascade) : ""}
+      ${hidden.length ? hiddenSection(hidden, cascade++) : ""}
+      ${archived.length ? archivedSection(archived, cascade) : ""}
       ${S.state.organizerLocal ? `<p class="organizer-note">Tus grupos se guardan en este navegador hasta que actualices Punto. en el iPhone; después se sincronizan solos.</p>` : ""}
     </div>`;
 }
@@ -85,7 +94,7 @@ const inGroup = (project, group) => (group === "none" ? !S.groupOf(project) : S.
 /// Todos · Casa · Trabajo · Sin grupo · + Grupo
 function groupBar(groups, current) {
   const chip = (key, label, on) => `<button class="chip${on ? " is-on" : ""}" role="radio" aria-checked="${on}" data-action="project-group-filter" data-key="${esc(key)}">${label}</button>`;
-  const anyLoose = groups.length && S.sortedProjects().some((p) => !S.isHidden(p) && !S.groupOf(p));
+  const anyLoose = groups.length && S.sortedProjects().some((p) => !S.isHidden(p) && !S.isArchived(p) && !S.groupOf(p));
   return `
       <div class="group-bar" data-cascade="1">
         ${groups.length ? `<div class="chips" role="radiogroup" aria-label="Grupo">
@@ -143,6 +152,49 @@ function hiddenSection(hidden, cascade) {
           </li>`).join("")}
         </ul>` : ""}
       </section>`;
+}
+
+/// Archivados: una línea al final; al abrirla, cada uno con su motivo, cuándo se
+/// borra y «Reactivar», que pide la nueva fecha de entrega.
+function archivedSection(list, cascade) {
+  return `
+      <section class="hidden-projects archived-projects" aria-labelledby="archived-head" data-cascade="${cascade}">
+        <div class="hidden-head">
+          <h2 class="caption" id="archived-head">Archivados <span class="count">${list.length}</span></h2>
+          <button class="text-btn" data-action="toggle-archived" aria-expanded="${view.showArchived}" aria-controls="archived-list">${view.showArchived ? "Esconder" : "Ver archivados"}</button>
+        </div>
+        ${view.showArchived ? `
+        <p class="archived-note">Los proyectos terminados o vencidos se archivan solos y se borran a los ${S.ARCHIVE_DAYS} días con sus tareas. Para reactivar uno, ponle una nueva fecha de entrega.</p>
+        <ul class="hidden-list" id="archived-list" role="list">
+          ${list.map((p) => `
+          <li>
+            <a href="#/proyectos/${encodeURIComponent(p.recordName)}">
+              <i class="tone-dot tone-${tone(p.tone)}" aria-hidden="true"></i>
+              <span class="archived-text">
+                <span class="one-line">${esc(p.name)}</span>
+                <small>${esc(S.archiveReason(p))} · ${esc(S.archiveStatus(p))}</small>
+              </span>
+            </a>
+            ${reactivate(p, "btn btn-quiet btn-small")}
+          </li>`).join("")}
+        </ul>` : ""}
+      </section>`;
+}
+
+/// «Reactivar»: abre el calendario para elegir la nueva entrega (de hoy en adelante).
+function reactivate(project, className) {
+  return `
+            <label class="${className} reactivate">Reactivar<input type="date" class="due-input" data-action="project-due" data-id="${esc(project.recordName)}" min="${D.toInputDate(Date.now())}" aria-label="Nueva fecha de entrega para reactivar ${esc(project.name)}"></label>`;
+}
+
+/// En un proyecto archivado: por qué, cuándo se borra y cómo reactivarlo.
+function archivedBanner(project) {
+  return `
+          <section class="archived-banner" data-cascade="2" aria-label="Proyecto archivado">
+            <span class="archived-banner-icon" aria-hidden="true">${icon("archive", 20)}</span>
+            <p><strong>${esc(S.archiveReason(project))} · ${esc(S.archiveStatus(project))}</strong><small>Ponle una nueva fecha de entrega para reactivarlo.</small></p>
+            ${reactivate(project, "btn btn-small archived-banner-btn")}
+          </section>`;
 }
 
 function card(project) {
@@ -211,6 +263,7 @@ export function renderDetail(id) {
             </div>
           </header>
 
+          ${S.isArchived(project) ? archivedBanner(project) : ""}
           ${project.isShared ? boardAssignee(project) : ""}
           <div class="board" data-cascade="3">
             ${columns.map(([stage, title, list]) => `

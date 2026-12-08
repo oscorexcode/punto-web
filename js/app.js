@@ -474,6 +474,9 @@ document.addEventListener("click", (e) => {
     case "toggle-hidden":
       projects.view.showHidden = !projects.view.showHidden;
       return render();
+    case "toggle-archived":
+      projects.view.showArchived = !projects.view.showArchived;
+      return render();
     case "project-delete": {
       const project = S.projectById(id);
       if (!project) return;
@@ -503,7 +506,11 @@ document.addEventListener("change", (e) => {
   const el = e.target;
   const project = el.dataset.id ? S.projectById(el.dataset.id) : null;
   if (!project) return;
-  if (el.dataset.action === "project-due") S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
+  if (el.dataset.action === "project-due") {
+    const wasArchived = S.isArchived(project);
+    S.updateProject(project, { dueDate: D.fromInputDate(el.value) });
+    if (wasArchived && !S.isArchived(project)) toast(`«${project.name}» vuelve a Proyectos y ya no se borra.`);
+  }
   if (el.dataset.action === "project-notes") saveNotes(project, el.value);
   if (el.dataset.action === "board-assignee") projects.newAssignee[project.recordName] = el.value;
 });

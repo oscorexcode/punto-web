@@ -54,7 +54,10 @@ export async function load() {
     state.syncing = false;
     changed();
   }
-  if (state.loaded) uploadLocal();
+  if (state.loaded) {
+    uploadLocal();
+    sweepArchive();
+  }
 }
 
 /// Cambios hechos en otro dispositivo o pestaña: se trae todo otra vez, una
@@ -175,6 +178,91 @@ export function sortedProjects() {
 
 export const isActiveProject = (p) => tasksOf(p).length === 0 || progress(p) < 1;
 
+// MARK: Archivados
+
+// Como `ProjectArchive` en la app: un proyecto se archiva solo al día siguiente
+// de su entrega o, sin fecha, de terminar todas sus tareas. No es un dato
+// guardado (sale de la fecha y las tareas), así que se ve igual en todos lados;
+// para reactivarlo basta con darle una entrega de hoy en adelante. Si nadie lo
+// reactiva, a los 30 días se borra con sus tareas. Los 30 días cuentan desde que
+// este navegador lo vio archivado por primera vez, para que uno que venció hace
+// meses no se borre de golpe. Uno compartido contigo lo borra solo quien lo creó.
+
+export const ARCHIVE_DAYS = 30;
+
+/// Desde cuándo está archivado, o `null` si sigue activo.
+export function archivedSince(project, now = Date.now()) {
+  const today = D.startOfDay(now);
+  if (project.dueDate != null) {
+    const day = D.startOfDay(project.dueDate);
+    return day < today ? D.addDays(day, 1) : null;
+  }
+  const tasks = tasksOf(project);
+  if (!tasks.length || !tasks.every((t) => t.isDone)) return null;
+  const day = D.addDays(D.startOfDay(lastCompleted(project, tasks)), 1);
+  return day <= today ? day : null;
+}
+
+const lastCompleted = (project, tasks = tasksOf(project)) => Math.max(...tasks.map((t) => t.completedAt ?? 0)) || project.createdAt;
+
+export const isArchived = (project, now = Date.now()) => archivedSince(project, now) != null;
+
+/// Los archivados, el más reciente arriba.
+export const archivedProjects = (now = Date.now()) => state.projects
+  .filter((p) => isArchived(p, now))
+  .sort((a, b) => archivedSince(b, now) - archivedSince(a, now));
+
+/// Solo se borran los tuyos: uno que te compartieron desaparece cuando lo borra quien lo creó.
+const canAutoDelete = (project) => project.scope !== "shared" && !!state.backend?.removeProject;
+
+const seenKey = () => `punto.archive.seen.${state.me ?? "anon"}`;
+function readSeen() {
+  try { return JSON.parse(localStorage.getItem(seenKey())) ?? {}; } catch { return {}; }
+}
+
+function deletionDate(project, seen, now) {
+  const since = archivedSince(project, now);
+  if (since == null || !canAutoDelete(project)) return null;
+  return D.addDays(D.startOfDay(Math.max(since, seen[project.recordName] ?? now)), ARCHIVE_DAYS);
+}
+
+/// «Se borra en 12 días», «Se borra mañana», «Se borra hoy»; o «Archivado».
+export function archiveStatus(project, now = Date.now()) {
+  const date = deletionDate(project, readSeen(), now);
+  if (date == null) return "Archivado";
+  const left = D.daysBetween(now, date);
+  return left <= 0 ? "Se borra hoy" : left === 1 ? "Se borra mañana" : `Se borra en ${left} días`;
+}
+
+/// «Venció el 3 dic» o «Terminado el 3 dic».
+export const archiveReason = (project) => project.dueDate != null
+  ? `Venció el ${D.dayMonth(project.dueDate)}`
+  : `Terminado el ${D.dayMonth(lastCompleted(project))}`;
+
+/// Después de cada carga: anota los recién archivados, olvida los reactivados y
+/// borra (con sus tareas) los que cumplieron sus 30 días. Si borrar falla, no
+/// se reintenta hasta recargar la página.
+const sweepTried = new Set();
+async function sweepArchive(now = Date.now()) {
+  const seen = readSeen();
+  const next = {};
+  const due = [];
+  for (const project of state.projects) {
+    if (!isArchived(project, now)) continue;
+    next[project.recordName] = seen[project.recordName] ?? now;
+    const date = deletionDate(project, next, now);
+    if (date != null && now >= date && !sweepTried.has(project.recordName)) due.push(project);
+  }
+  localStorage.setItem(seenKey(), JSON.stringify(next));
+  for (const project of due) {
+    sweepTried.add(project.recordName);
+    if (await deleteProject(project)) {
+      delete next[project.recordName];
+      localStorage.setItem(seenKey(), JSON.stringify(next));
+    }
+  }
+}
+
 // MARK: Grupos y ocultos
 
 // Son tuyos: viven en tu base privada de iCloud (CD_ProjectGroup y
@@ -276,10 +364,10 @@ function placementOf(project) {
 export const isHidden = (project) => !!placementOf(project)?.isHidden;
 /// El grupo del proyecto, o `null` (sin grupo, o su grupo ya no existe).
 export const groupOf = (project) => groupByKey(placementOf(project)?.groupKey ?? NO_GROUP);
-export const hiddenProjects = () => sortedProjects().filter(isHidden);
+export const hiddenProjects = () => sortedProjects().filter((p) => isHidden(p) && !isArchived(p));
 
-/// Los proyectos que se ofrecen al elegir (sin los ocultos, salvo `keep`).
-export const pickableProjects = (keep = null) => sortedProjects().filter((p) => !isHidden(p) || p.recordName === keep);
+/// Los proyectos que se ofrecen al elegir (sin los ocultos ni los archivados, salvo `keep`).
+export const pickableProjects = (keep = null) => sortedProjects().filter((p) => p.recordName === keep || (!isHidden(p) && !isArchived(p)));
 
 /// Guarda dónde va un proyecto. En iCloud si se puede; si no, en este navegador.
 async function place(project, patch) {

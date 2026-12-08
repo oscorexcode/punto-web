@@ -1106,3 +1106,18 @@ dialog.whats-new.has-target .wn-hole { display: block; }
 }
 .wn-card :focus-visible { outline: 2px solid var(--on-inverted); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .wn-card { animation: none; } .wn-hole { transition: none; } }
+
+/* Archivados: como los ocultos, con motivo y «Se borra en…» debajo del nombre. */
+.archived-note { margin: 8px 0 4px; font-size: 13px; color: var(--ink-2); max-width: 60ch; }
+.archived-text { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 6px 0; }
+.archived-text .one-line { font-weight: 600; }
+.reactivate { position: relative; flex-shrink: 0; }
+.reactivate:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.archived-banner {
+  display: flex; align-items: center; gap: 14px; margin-top: var(--s-3, 12px);
+  padding: 14px 16px; border-radius: var(--radius-card);
+  background: var(--inverted); color: var(--on-inverted);
+}
+.archived-banner p { flex: 1; min-width: 0; display: grid; gap: 2px; margin: 0; }
+.archived-banner small { opacity: .72; }
+.archived-banner-btn { background: var(--on-inverted); color: var(--inverted); }

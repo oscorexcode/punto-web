@@ -40,7 +40,7 @@ function project(name, tone, due, extra = {}, zone) {
 }
 
 function task(title, extra = {}, zone) {
-  const { project: p, day: d, minute, done, active, priority, repeat, subtasks, assignee, others, notes } = extra;
+  const { project: p, day: d, minute, done, doneOn, active, priority, repeat, subtasks, assignee, others, notes } = extra;
   return record("TaskItem", {
     CD_title: s(title), CD_notes: s(notes ?? ""), CD_isDone: i(done ? 1 : 0), CD_isActive: i(active ? 1 : 0),
     CD_createdAt: t(day(-5) + serial * 1000), CD_repeatRaw: s(repeat ?? ""), CD_priority: i(priority ?? 0),
@@ -48,7 +48,7 @@ function task(title, extra = {}, zone) {
     ...(d == null ? {} : { CD_day: t(day(d)) }),
     ...(minute == null ? {} : { CD_minuteOfDay: i(minute) }),
     ...(p ? { CD_project: s(p.recordName) } : {}),
-    ...(done ? { CD_completedAt: t(Date.now() - 3600000) } : {}),
+    ...(done ? { CD_completedAt: t(doneOn == null ? Date.now() - 3600000 : day(doneOn) + 15 * 3600000) } : {}),
     ...(assignee ? { CD_assigneeID: s(assignee[0]), CD_assigneeName: s(assignee[1]) } : {}),
     // Las demás personas asignadas, como las guarda la app.
     ...(others ? { CD_otherAssigneesRaw: s(JSON.stringify(others.map(([id, name]) => ({ id, name })))) } : {}),
@@ -83,6 +83,9 @@ function seed() {
   });
   const curso = project("Curso de primavera", 2, 34);
   const casa = project("Mudanza", 3, null);
+  // Archivados: uno que ya venció y otro sin fecha con todo terminado.
+  const feria = project("Feria del libro", 1, -28);
+  const logo = project("Logo cafetería", 3, null);
   const mine = [
     web, curso, casa,
     group("G-TRABAJO", "Trabajo", 0), group("G-CASA", "Casa", 1),
@@ -99,6 +102,12 @@ function seed() {
     task("Temario", { project: curso, done: true, day: -3 }),
     task("Grabar video de bienvenida", { project: curso, day: 6, minute: 600 }),
     task("Abrir inscripciones", { project: curso }),
+    feria, logo,
+    task("Stand", { project: feria, done: true, doneOn: -30 }),
+    task("Folletos", { project: feria, done: true, doneOn: -29 }),
+    task("Lista de invitados", { project: feria }),
+    task("Bocetos", { project: logo, done: true, doneOn: -6 }),
+    task("Propuesta final", { project: logo, done: true, doneOn: -4 }),
     task("Cotizar mudanza", { project: casa, day: 1 }),
     task("Empacar libros", { project: casa }),
     task("Reunir facturas del mes", { day: 3, repeat: "monthly" }),
